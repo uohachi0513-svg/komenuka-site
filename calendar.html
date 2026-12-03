@@ -404,6 +404,32 @@
       letter-spacing: 0.02em;
     }
 
+    /* 1月のご予約についての案内（本文は左寄せ） */
+    .month-notice .upcoming-event-text { text-align: left; }
+    .month-notice .notice-head {
+      display: block;
+      margin: 18px 0 4px;
+      font-weight: 700;
+      color: var(--color-brown);
+      letter-spacing: 0.04em;
+    }
+    .month-notice .notice-lead { text-align: center; margin-bottom: 4px; }
+    .month-notice .notice-line-btn {
+      display: inline-block;
+      margin-top: 18px;
+      padding: 11px 26px;
+      background: #06C755;
+      color: #fff;
+      font-size: 13.5px;
+      letter-spacing: 0.04em;
+      border-radius: 30px;
+      text-decoration: none;
+      box-shadow: 0 4px 14px rgba(6,199,85,0.35);
+    }
+    @media (max-width: 600px) {
+      .month-notice { padding: 22px 18px; }
+    }
+
     .workshop-note {
       max-width: 640px;
       margin: 20px auto 0;
@@ -919,6 +945,40 @@
     <!-- カレンダー本体（JSで描画） -->
     <div class="calendar-months fade-up fade-up-d2" id="calendar-months"></div>
 
+    <!-- 1月のご予約について（2027/1/31を過ぎたら自動で非表示） -->
+    <div class="upcoming-event month-notice fade-up" data-until="2027-01-31">
+      <span class="upcoming-event-badge">大切なお知らせ</span>
+      <p class="upcoming-event-date">2027年1月のご予約から</p>
+      <h3 class="upcoming-event-title">1月のご予約について</h3>
+      <div class="upcoming-event-text">
+        <p class="notice-lead">酵素浴の滞在時間が、<strong>1時間から1時間半</strong>になります。<br><strong>料金は変わりません。</strong></p>
+
+        <span class="notice-head">■ ご予約いただける時間</span>
+        月〜木・土日祝<br>
+        　午前 9:00／10:30<br>
+        　午後 14:00／15:30／17:00<br>
+        金曜日<br>
+        　午前 10:00／11:30<br>
+        　午後 15:00／16:30／18:00
+
+        <span class="notice-head">■ ご予約のしかた</span>
+        ○ LINEの予約画面の「2027年1月以降のご予約はこちら」から、【2027年1月以降】のメニューをお選びください<br>
+        ○ ペアでのご希望・男性お一人様・お子様とご一緒の場合は、必ず事前に空き状況をLINEでご確認ください<br>
+        ○ 当日直前（1〜2時間前など）のご予約は、接客中のため確認が間に合わない場合がございます。LINEメッセージかお電話でひとことお知らせください<br>
+        ○ お持ちの回数券は、これまでどおりお使いいただけます
+
+        <span class="notice-head">■ ご来店について</span>
+        ○ ご予約時刻の<strong>5〜10分前</strong>を目安にお越しください（初めての方も同じです）<br>
+        ○ 電車の遅れや渋滞で少し遅くなってしまっても、どうぞ慌てずにお越しください。遅れそうなときは、<strong>必ずLINEでひとことお知らせください</strong>
+
+        <span class="notice-head">■ マスターV3をご利用の方へ</span>
+        ご予約は1時間半の枠でお取りしますが、実際のご利用は50分で、50分でお帰りいただけます。料金は変わりません。
+
+        <p class="notice-lead" style="margin-top:18px;">これからも、ほっとできる時間をご用意してお待ちしております。</p>
+        <p class="notice-lead"><a href="https://miniapp.line.me/2007214431-nL5Yq5oB#booking" target="_blank" rel="noopener" class="notice-line-btn">💬 LINEで予約する</a></p>
+      </div>
+    </div>
+
     <!-- 今後のイベント告知（data-until の日を過ぎたら自動で非表示） -->
     <div class="upcoming-event fade-up" data-until="2026-12-01">
       <span class="upcoming-event-badge">催し</span>
@@ -1061,6 +1121,9 @@ const SCHEDULE = {
     closed: [9, 10, 16, 17, 24, 30, 31],
     events: { 1: "手作り味噌ワークショップ" },
     notice: "年末年始は 12月30日（水）〜 1月2日（土）までお休みをいただきます。"
+  },
+  "2027-01": {
+    closed: [1, 2, 5, 14, 19, 25, 26]
   }
 };
 
