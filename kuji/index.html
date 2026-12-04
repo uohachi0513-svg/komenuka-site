@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="くじ引き">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-180.png">
+<title>年末年始くじ引き｜米ぬか酵素浴 田</title>
+<style>
+  :root {
+    --red: #c8231e;
+    --red-dark: #8f1410;
+    --gold: #e8b64a;
+    --cream: #fbf3e3;
+    --ink: #3a2a1a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--cream);
+    color: var(--ink);
+    font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .wrap { max-width: max(320px, min(600px, calc((100dvh - 310px) / 1.27))); margin: 0 auto; padding-bottom: 8px; }
+
+  /* 見出し・景品の一覧 */
+  .head img { width: 100%; height: auto; display: block; }
+  .lineup { padding: 2px 10px 0; display: grid; gap: 7px; }
+  .lineup img {
+    width: 100%; height: auto; display: block; border-radius: 14px;
+    border: 2px solid #f0d49a; box-shadow: 0 3px 8px rgba(140, 80, 0, .18);
+  }
+  .hazure { padding: 8px 4px 0; }
+  .hazure img { width: 100%; height: auto; display: block; }
+
+  /* くじを引くボタン（画面の下に固定） */
+  .draw-area {
+    position: sticky; bottom: 0; padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--cream) 85%, rgba(251,243,227,0));
+  }
+  .wish { text-align: center; margin: 0 0 10px; }
+  .wish .big {
+    font-size: clamp(24px, 6.9vw, 42px); font-weight: 900; color: var(--red); white-space: nowrap;
+    text-shadow: 0 2px 0 #fff, 0 4px 0 #f2cf7a;
+  }
+  .wish .small { font-size: clamp(16px, 4.4vw, 22px); font-weight: 700; margin-top: 4px; }
+  .draw-btn {
+    width: 100%; height: clamp(76px, 20vw, 100px); border-radius: 40px;
+    border: 4px solid #f7d27a; cursor: pointer;
+    background: linear-gradient(#e0362f, var(--red) 55%, var(--red-dark));
+    color: #fff; font-size: clamp(32px, 9vw, 46px); font-weight: 800; letter-spacing: .15em;
+    font-family: inherit;
+    box-shadow: 0 6px 0 #6e0e0b, 0 10px 18px rgba(0,0,0,.25);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  .draw-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #6e0e0b; }
+  .draw-btn:disabled { background: #b5aca3; border-color: #ddd; box-shadow: none; animation: none; }
+  @keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+  .staff-link {
+    display: block; margin: 6px auto 0; background: none; border: none; color: #c9b9a3;
+    font-size: 12px; font-family: inherit; cursor: pointer; padding: 6px 10px;
+  }
+
+  /* 引いているとき・結果 */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(40, 10, 5, .78);
+  }
+  .overlay.show { display: flex; }
+  .shake-box { text-align: center; color: #fff; }
+  .shake-box img { width: 190px; border-radius: 20px; animation: shake .35s ease-in-out infinite; }
+  .shake-box p { font-size: 24px; font-weight: 800; margin: 18px 0 0; letter-spacing: .1em; }
+  @keyframes shake {
+    0% { transform: rotate(0) translateY(0); } 25% { transform: rotate(-9deg) translateY(-6px); }
+    50% { transform: rotate(0) translateY(0); } 75% { transform: rotate(9deg) translateY(-6px); } 100% { transform: rotate(0); }
+  }
+  .result {
+    width: min(92vw, 520px); background: #fffaf0; border-radius: 24px;
+    border: 5px solid var(--gold); padding: 22px 18px 18px; text-align: center;
+    animation: pop .45s cubic-bezier(.2,1.6,.4,1);
+    position: relative; overflow: hidden;
+  }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .result h2 { margin: 0; font-size: 30px; color: var(--red); letter-spacing: .08em; }
+  .result .sub { margin: 4px 0 14px; font-size: 16px; font-weight: 700; }
+  .result .prize-img { width: 100%; border-radius: 12px; border: 2px solid #f1dfb5; display: block; }
+  .result .prize-name { font-size: 21px; font-weight: 800; margin: 12px 0 0; }
+  .yen-card {
+    border-radius: 14px; border: 3px dashed var(--red); background: #fff1c9;
+    padding: 18px 10px; color: var(--red-dark);
+  }
+  .yen-card .t { font-size: 17px; font-weight: 700; }
+  .yen-card .big { font-size: 54px; font-weight: 900; line-height: 1.1; }
+  .yen-card .big small { font-size: 26px; }
+  .result .how {
+    margin: 14px 0 0; font-size: 15px; line-height: 1.7; font-weight: 700;
+    background: #fff; border-radius: 12px; padding: 10px; border: 1px solid #efe2c6;
+  }
+  .result .for-staff { margin: 8px 0 0; font-size: 12px; color: #9a8b78; line-height: 1.5; }
+  .result .close-btn {
+    margin-top: 14px; width: 100%; height: 54px; border-radius: 28px; border: none;
+    background: #5b4a3a; color: #fff; font-size: 19px; font-weight: 700; font-family: inherit; cursor: pointer;
+  }
+  .confetti { position: absolute; top: -20px; width: 10px; height: 16px; opacity: .9; animation: fall linear forwards; pointer-events: none; }
+  @keyframes fall { to { transform: translateY(760px) rotate(720deg); } }
+
+  /* お店用の画面 */
+  .staff {
+    position: fixed; inset: 0; z-index: 60; display: none; overflow-y: auto;
+    background: #f4f1ec; color: #222; -webkit-user-select: text; user-select: text;
+    font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif;
+  }
+  .staff.show { display: block; }
+  .staff-inner { max-width: 640px; margin: 0 auto; padding: 16px 14px 60px; }
+  .staff h2 { font-size: 20px; margin: 4px 0 4px; }
+  .staff h3 { font-size: 16px; margin: 22px 0 8px; }
+  .staff .note { font-size: 13px; color: #666; line-height: 1.6; margin: 4px 0; }
+  .staff table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 10px; overflow: hidden; font-size: 14px; }
+  .staff th, .staff td { padding: 8px 4px; border-bottom: 1px solid #eee; text-align: center; white-space: nowrap; }
+  .staff th { background: #eae4da; font-weight: 700; font-size: 12px; }
+  .staff td:first-child { text-align: left; white-space: normal; font-size: 13px; padding-left: 8px; }
+  .staff .num { font-size: 17px; font-weight: 700; min-width: 1.6em; display: inline-block; }
+  .staff .pm { width: 30px; height: 32px; padding: 0; border-radius: 8px; border: 1px solid #bbb; background: #fff; font-size: 18px; cursor: pointer; }
+  .staff .pm:active { background: #eee; }
+  .staff .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+  .staff .btn {
+    padding: 10px 14px; border-radius: 10px; border: 1px solid #999; background: #fff;
+    font-size: 15px; font-family: inherit; cursor: pointer;
+  }
+  .staff .btn.main { background: #5b4a3a; color: #fff; border-color: #5b4a3a; }
+  .staff .btn.danger { color: #b3261e; border-color: #b3261e; }
+  .staff .status { background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.7; }
+  .staff ol { background: #fff; border-radius: 10px; margin: 0; padding: 10px 12px 10px 40px; font-size: 14px; line-height: 1.8; max-height: 320px; overflow-y: auto; }
+  .staff .tot { font-weight: 700; background: #faf6ef; }
+
+  /* 暗証番号・確認のまど */
+  .dialog-bg { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; }
+  .dialog-bg.show { display: flex; }
+  .dialog {
+    width: min(90vw, 380px); background: #fff; border-radius: 16px; padding: 18px;
+    font-family: "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; color: #222;
+  }
+  .dialog p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; white-space: pre-line; }
+  .dialog input { width: 100%; font-size: 24px; padding: 8px; text-align: center; letter-spacing: .3em; border: 1px solid #aaa; border-radius: 8px; margin-bottom: 12px; }
+  .dialog .row { display: flex; gap: 8px; }
+  .dialog button { flex: 1; height: 46px; border-radius: 10px; border: 1px solid #999; background: #fff; font-size: 16px; font-family: inherit; cursor: pointer; }
+  .dialog button.ok { background: #5b4a3a; color: #fff; border-color: #5b4a3a; }
+  .dialog .err { color: #b3261e; font-size: 14px; min-height: 1.2em; margin: -6px 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head"><img src="img/head.jpg" alt="米ぬか酵素浴 田 年末年始くじ引きキャンペーン 豪華景品はこちら"></div>
+  <div class="lineup">
+    <img src="img/A.jpg" alt="A 酵素風呂 無料券">
+    <img src="img/B.jpg" alt="B マスターV3 無料券">
+    <img src="img/C.jpg" alt="C 玄米酵素 お試し5日分">
+    <img src="img/D.jpg" alt="D わかめ麺">
+    <img src="img/E.jpg" alt="E 米油">
+    <img src="img/F.jpg" alt="F スキンケアパウチセット">
+  </div>
+  <div class="hazure"><img src="img/hazure.jpg" alt="ハズレなし！上記以外の方は店内商品で使える500円券が当たります"></div>
+  <div class="draw-area">
+    <div class="wish">
+      <div class="big">＼ 当たりますように！ ／</div>
+      <div class="small">ボタンを押して、くじを引いてください</div>
+    </div>
+    <button class="draw-btn" id="drawBtn">くじを引く</button>
+    <button class="staff-link" id="staffLink">お店用</button>
+  </div>
+</div>
+
+<!-- 引いているとき・結果 -->
+<div class="overlay" id="overlay"></div>
+
+<!-- お店用の画面 -->
+<div class="staff" id="staff"><div class="staff-inner" id="staffInner"></div></div>
+
+<!-- 暗証番号・確認のまど -->
+<div class="dialog-bg" id="dialogBg"><div class="dialog" id="dialog"></div></div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ===== 設定（ここを直せば変わります） =====
+  var STAFF_PIN = "1210";            // お店用の画面の暗証番号
+  var JAN_DATE = "2027-01-01";       // この日になったら「1月分」を自動でくじ箱に入れる
+  var STORAGE_KEY = "den_kuji_2026_v1";
+  var DRAW_MS = 2200;                // くじ箱がゆれている時間（ドラムロールの長さと同じ）
+
+  // 景品（x, y, w, h はチラシ画像 1041×1280 の上の位置）
+  var PRIZES = [
+    { id: "A", name: "酵素風呂 無料券",       short: "酵素風呂",     kind: "coupon", unit: "組", dec: 3, jan: 2,
+      staff: "LINEでクーポン「酵素風呂 無料券」と定型文「くじA 酵素風呂無料券」を送り、タグ「くじA 酵素風呂」を付ける" },
+    { id: "B", name: "マスターV3 無料券",     short: "マスターV3",   kind: "coupon", unit: "組", dec: 3, jan: 2,
+      staff: "LINEでクーポン「マスターV3 無料券」と定型文「くじB マスターV3無料券」を送り、タグ「くじB マスターV3」を付ける" },
+    { id: "C", name: "玄米酵素 お試し5日分",   short: "玄米酵素",     kind: "item",   unit: "組", dec: 3, jan: 2,
+      staff: "品物（玄米酵素 お試し5日分）をお渡しする" },
+    { id: "D", name: "わかめ麺",               short: "わかめ麺",     kind: "item",   unit: "組", dec: 3, jan: 2,
+      staff: "品物（わかめ麺）をお渡しする" },
+    { id: "E", name: "米油",                   short: "米油",         kind: "item",   unit: "組", dec: 3, jan: 2,
+      staff: "品物（米油）をお渡しする" },
+    { id: "F", name: "スキンケアパウチセット", short: "スキンケア",   kind: "item",   unit: "組", dec: 6, jan: 4,
+      staff: "品物（スキンケアパウチセット）をお渡しする" },
+    { id: "Y", name: "店内商品500円引き券",    short: "500円引き券",  kind: "coupon", unit: "枚", dec: 79, jan: 36, hidden: true,
+      staff: "LINEでクーポン「店内商品500円引き券」と定型文「くじ 500円引き券」を送り、タグ「くじ 500円」を付ける" }
+  ];
+
+  // ===== データの保存（この端末のこのブラウザの中だけ） =====
+  function defaultState() {
+    var s = { stock: {}, jan: {}, janDone: false, log: [] };
+    PRIZES.forEach(function (p) { s.stock[p.id] = p.dec; s.jan[p.id] = p.jan; });
+    return s;
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var s = JSON.parse(raw);
+        PRIZES.forEach(function (p) {
+          if (typeof s.stock[p.id] !== "number") s.stock[p.id] = 0;
+          if (typeof s.jan[p.id] !== "number") s.jan[p.id] = 0;
+        });
+        return s;
+      }
+    } catch (e) {}
+    return defaultState();
+  }
+  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  var state = load();
+
+  // ===== 今日の日付（練習用に ?today=2027-01-01 で日付を変えられる） =====
+  function todayStr() {
+    var q = new URLSearchParams(location.search).get("today");
+    if (q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function nowLabel() {
+    var d = new Date();
+    return (d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+  }
+  function releaseJanIfDue() {
+    if (!state.janDone && todayStr() >= JAN_DATE) {
+      PRIZES.forEach(function (p) { state.stock[p.id] += state.jan[p.id]; });
+      state.janDone = true;
+      state.log.push({ t: nowLabel(), type: "jan" });
+      save();
+    }
+  }
+  function prize(id) { for (var i = 0; i < PRIZES.length; i++) if (PRIZES[i].id === id) return PRIZES[i]; }
+  function total() { var n = 0; PRIZES.forEach(function (p) { n += state.stock[p.id]; }); return n; }
+  function janPending(id) { return !state.janDone && state.jan[id] > 0; }
+
+  // ===== お客様の画面 =====
+  // 残りの数は、お客様の画面には出さない（お店用の画面だけで見る）
+  function render() {
+    document.getElementById("drawBtn").disabled = false;
+  }
+
+  // ===== 効果音（sounds フォルダ：ドラムロール・ジャン・拍手と歓声） =====
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var audioCtx = AC ? new AC() : null;
+  var sounds = {};
+  if (audioCtx) {
+    ["drumroll", "jan", "applause"].forEach(function (name) {
+      fetch("sounds/" + name + ".m4a")
+        .then(function (r) { return r.arrayBuffer(); })
+        .then(function (b) { return new Promise(function (ok, ng) { audioCtx.decodeAudioData(b, ok, ng); }); })
+        .then(function (buf) { sounds[name] = buf; })
+        .catch(function () {});
+    });
+  }
+  function playAt(name, when, vol) {
+    if (!audioCtx || !sounds[name]) return;
+    var src = audioCtx.createBufferSource();
+    var g = audioCtx.createGain();
+    src.buffer = sounds[name];
+    g.gain.value = vol;
+    src.connect(g); g.connect(audioCtx.destination);
+    src.start(when);
+  }
+  function playDrawSounds() {
+    if (!audioCtx) return;
+    function go() {
+      var t0 = audioCtx.currentTime + 0.03;
+      playAt("drumroll", t0, 1.0);
+      playAt("jan", t0 + DRAW_MS / 1000, 1.0);
+      playAt("applause", t0 + DRAW_MS / 1000 + 0.12, 0.9);
+    }
+    if (audioCtx.state === "running") go();
+    else audioCtx.resume().then(go).catch(function () {});
+  }
+
+  // ===== くじを引く =====
+  function randInt(max) {
+    var a = new Uint32Array(1);
+    crypto.getRandomValues(a);
+    return a[0] % max;
+  }
+  var overlay = document.getElementById("overlay");
+  var drawing = false;
+
+  document.getElementById("drawBtn").addEventListener("click", function () {
+    if (drawing) return;
+    releaseJanIfDue();
+    var t = total();
+    if (t === 0) {
+      showMessage("くじ箱が空になりました。\nお店の人を呼んでください。");
+      return;
+    }
+    drawing = true;
+    this.disabled = true;
+    playDrawSounds();
+    var r = randInt(t), got = null;
+    for (var i = 0; i < PRIZES.length; i++) {
+      var p = PRIZES[i];
+      if (r < state.stock[p.id]) { got = p; break; }
+      r -= state.stock[p.id];
+    }
+    state.stock[got.id] -= 1;
+    state.log.push({ t: nowLabel(), type: "draw", id: got.id });
+    save();
+
+    overlay.innerHTML = '<div class="shake-box"><img src="img/box.jpg" alt=""><p>なにが出るかな…</p></div>';
+    overlay.classList.add("show");
+    setTimeout(function () { showResult(got); }, DRAW_MS);
+  });
+
+  function showResult(p) {
+    var how = p.kind === "coupon"
+      ? "LINEにクーポン券をお送りします。<br>この画面をスタッフにお見せください。"
+      : "景品の品物をお渡しします。<br>この画面をスタッフにお見せください。";
+    var body = p.id === "Y"
+      ? '<div class="yen-card"><div class="t">店内商品で使える</div><div class="big">500<small>円引き券</small></div><div class="t">次回のご来店から使えます</div></div>'
+      : '<img class="prize-img" src="img/' + p.id + '.jpg" alt="' + p.name + '"><p class="prize-name">' + p.name + "</p>";
+    overlay.innerHTML =
+      '<div class="result" id="result">' +
+        "<h2>" + (p.id === "Y" ? "当たり！" : "大当たり！") + "</h2>" +
+        '<p class="sub">おめでとうございます</p>' + body +
+        '<p class="how">' + how + "</p>" +
+        '<p class="for-staff">お店の人へ：' + p.staff + "</p>" +
+        '<button class="close-btn" id="closeBtn">とじる</button>' +
+      "</div>";
+    confetti(p.id === "Y" ? 24 : 60);
+    document.getElementById("closeBtn").addEventListener("click", function () {
+      overlay.classList.remove("show");
+      overlay.innerHTML = "";
+      drawing = false;
+      render();
+    });
+  }
+
+  function confetti(n) {
+    var box = document.getElementById("result");
+    var colors = ["#c8231e", "#e8b64a", "#2f8a3a", "#e66aa0", "#7b57c2", "#2f74c8"];
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement("i");
+      c.className = "confetti";
+      c.style.left = Math.random() * 100 + "%";
+      c.style.background = colors[i % colors.length];
+      c.style.animationDuration = (1.6 + Math.random() * 1.6) + "s";
+      c.style.animationDelay = (Math.random() * 0.5) + "s";
+      box.appendChild(c);
+    }
+  }
+
+  // ===== まど（暗証番号・確認・お知らせ） =====
+  var dialogBg = document.getElementById("dialogBg"), dialog = document.getElementById("dialog");
+  function closeDialog() { dialogBg.classList.remove("show"); dialog.innerHTML = ""; }
+  function showMessage(text) {
+    dialog.innerHTML = "<p></p><div class='row'><button class='ok'>わかりました</button></div>";
+    dialog.querySelector("p").textContent = text;
+    dialog.querySelector(".ok").onclick = closeDialog;
+    dialogBg.classList.add("show");
+  }
+  function confirmBox(text, okLabel, onOk) {
+    dialog.innerHTML = "<p></p><div class='row'><button class='no'>やめる</button><button class='ok'></button></div>";
+    dialog.querySelector("p").textContent = text;
+    dialog.querySelector(".ok").textContent = okLabel;
+    dialog.querySelector(".no").onclick = closeDialog;
+    dialog.querySelector(".ok").onclick = function () { closeDialog(); onOk(); };
+    dialogBg.classList.add("show");
+  }
+  function askPin(onOk) {
+    dialog.innerHTML = "<p>お店用の画面です。\n暗証番号を入れてください。</p>" +
+      "<input type='password' inputmode='numeric' autocomplete='off' id='pin' autofocus>" +
+      "<div class='err' id='pinErr'></div>" +
+      "<div class='row'><button class='no'>もどる</button><button class='ok'>ひらく</button></div>";
+    var input = dialog.querySelector("#pin");
+    function check() {
+      if (input.value === STAFF_PIN) { closeDialog(); onOk(); }
+      else { dialog.querySelector("#pinErr").textContent = "番号がちがいます"; input.value = ""; }
+    }
+    dialog.querySelector(".no").onclick = closeDialog;
+    dialog.querySelector(".ok").onclick = check;
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") check(); });
+    dialogBg.classList.add("show");
+    setTimeout(function () { input.focus(); }, 50);
+  }
+
+  // ===== お店用の画面 =====
+  var staff = document.getElementById("staff"), staffInner = document.getElementById("staffInner");
+  document.getElementById("staffLink").addEventListener("click", function () {
+    askPin(function () { staff.classList.add("show"); renderStaff(); });
+  });
+
+  function wonCount(id) {
+    var n = 0;
+    state.log.forEach(function (l) { if (l.type === "draw" && l.id === id) n++; });
+    return n;
+  }
+  function lastDrawIndex() {
+    for (var i = state.log.length - 1; i >= 0; i--) if (state.log[i].type === "draw") return i;
+    return -1;
+  }
+
+  function renderStaff() {
+    releaseJanIfDue();
+    var rows = "", sumStock = 0, sumWon = 0, sumJan = 0;
+    PRIZES.forEach(function (p) {
+      var w = wonCount(p.id);
+      sumStock += state.stock[p.id]; sumWon += w; sumJan += state.janDone ? 0 : state.jan[p.id];
+      rows += "<tr><td>" + (p.hidden ? "" : p.id + " ") + p.short + (p.hidden ? "<br><span style='font-size:11px;color:#888'>（お客様には数を見せない）</span>" : "") + "</td>" +
+        "<td><button class='pm' data-a='stock' data-id='" + p.id + "' data-d='-1'>−</button> <span class='num'>" + state.stock[p.id] + "</span> <button class='pm' data-a='stock' data-id='" + p.id + "' data-d='1'>＋</button></td>" +
+        "<td><span class='num'>" + w + "</span></td>" +
+        "<td>" + (state.janDone ? "入れました" :
+          "<button class='pm' data-a='jan' data-id='" + p.id + "' data-d='-1'>−</button> <span class='num'>" + state.jan[p.id] + "</span> <button class='pm' data-a='jan' data-id='" + p.id + "' data-d='1'>＋</button>") + "</td></tr>";
+    });
+    rows += "<tr class='tot'><td>合計</td><td><span class='num'>" + sumStock + "</span></td><td><span class='num'>" + sumWon + "</span></td><td>" + (state.janDone ? "" : "<span class='num'>" + sumJan + "</span>") + "</td></tr>";
+
+    var logItems = state.log.slice().reverse().map(function (l) {
+      if (l.type === "draw") return "<li>" + l.t + "　" + (prize(l.id).hidden ? "" : prize(l.id).id + " ") + prize(l.id).name + "</li>";
+      if (l.type === "jan") return "<li style='color:#2f6a2f'>" + l.t + "　1月分をくじ箱に入れました</li>";
+      if (l.type === "undo") return "<li style='color:#999'>" + l.t + "　取り消し：" + prize(l.id).name + "</li>";
+      if (l.type === "add") return "<li style='color:#2f4f8a'>" + l.t + "　" + prize(l.id).short + "の残りを " + (l.d > 0 ? "＋" : "−") + Math.abs(l.d) + "</li>";
+      return "";
+    }).join("");
+
+    var li = lastDrawIndex();
+    var undoLabel = li >= 0 ? "直前のくじを取り消す（" + prize(state.log[li].id).short + "）" : "取り消せるくじはありません";
+
+    staffInner.innerHTML =
+      "<div class='bar'><h2>お店用の画面</h2><button class='btn main' id='staffClose'>お客様の画面にもどる</button></div>" +
+      "<p class='note'>この画面の数は、この端末のこのブラウザの中だけに記録されています。今日の日付：" + todayStr() + "</p>" +
+      "<h3>くじ箱の中身</h3>" +
+      "<table><tr><th>景品</th><th>いまの残り</th><th>当たった数</th><th>1月1日に足す分</th></tr>" + rows + "</table>" +
+      "<p class='note'>当たりを急いで足したいときは「いまの残り」の＋を押します。お客様の画面にすぐ出ます。品物の景品は、お店に在庫があるか先に確かめてください。</p>" +
+      "<h3>1月分</h3>" +
+      "<div class='status'>" + (state.janDone ? "1月分は、もうくじ箱に入れました。" :
+        JAN_DATE.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, "$1年$2月$3日") + "になったら、上の「1月1日に足す分」が自動でくじ箱に入ります。<br>" +
+        "<button class='btn' id='janNow' style='margin-top:8px'>1月分を今すぐ入れる</button>") + "</div>" +
+      "<h3>まちがえたとき</h3>" +
+      "<div class='bar'><button class='btn' id='undo'" + (li < 0 ? " disabled" : "") + ">" + undoLabel + "</button></div>" +
+      "<h3>当たった記録（新しい順）</h3>" +
+      (logItems ? "<ol reversed>" + logItems + "</ol>" : "<p class='note'>まだありません</p>") +
+      "<h3>練習のあと</h3>" +
+      "<p class='note'>練習で引いた分を消して、はじめの数（12月：酵素風呂3・マスターV3 3・玄米酵素3・わかめ麺3・米油3・スキンケア6・500円引き券79）にもどします。</p>" +
+      "<button class='btn danger' id='reset'>全部はじめにもどす</button>";
+
+    staffInner.querySelectorAll(".pm").forEach(function (b) {
+      b.onclick = function () {
+        var id = b.dataset.id, d = Number(b.dataset.d), key = b.dataset.a;
+        if (state[key][id] + d < 0) return;
+        state[key][id] += d;
+        if (key === "stock") state.log.push({ t: nowLabel(), type: "add", id: id, d: d });
+        save(); renderStaff();
+      };
+    });
+    document.getElementById("staffClose").onclick = function () { staff.classList.remove("show"); render(); };
+    var jn = document.getElementById("janNow");
+    if (jn) jn.onclick = function () {
+      confirmBox("1月分を、今すぐくじ箱に入れますか。", "入れる", function () {
+        PRIZES.forEach(function (p) { state.stock[p.id] += state.jan[p.id]; });
+        state.janDone = true; state.log.push({ t: nowLabel(), type: "jan" }); save(); renderStaff();
+      });
+    };
+    document.getElementById("undo").onclick = function () {
+      var i = lastDrawIndex(); if (i < 0) return;
+      var p = prize(state.log[i].id);
+      confirmBox("直前のくじ「" + p.name + "」を取り消して、くじ箱にもどしますか。", "取り消す", function () {
+        state.stock[p.id] += 1;
+        state.log.splice(i, 1);
+        state.log.push({ t: nowLabel(), type: "undo", id: p.id });
+        save(); renderStaff();
+      });
+    };
+    document.getElementById("reset").onclick = function () {
+      confirmBox("当たった記録と残りの数を、全部はじめにもどします。\n本番が始まってからは押さないでください。", "もどす", function () {
+        state = defaultState(); save(); renderStaff();
+      });
+    };
+  }
+
+  releaseJanIfDue();
+  render();
+})();
+</script>
+</body>
+</html>
