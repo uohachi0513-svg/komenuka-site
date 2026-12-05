@@ -2691,6 +2691,16 @@
         transform: translateY(110%);
         transition: transform .45s cubic-bezier(.22,.61,.36,1);
       }
+      /* 技法「リキッドグラス」（12/5）：すりガラスのように、後ろの写真や文字がやわらかく透ける */
+      @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+        .mob-book-bar {
+          background: rgba(250,245,236,.72);
+          -webkit-backdrop-filter: blur(14px) saturate(1.25);
+          backdrop-filter: blur(14px) saturate(1.25);
+          border-top: 1px solid rgba(255,255,255,.6);
+          box-shadow: 0 -6px 18px rgba(90,60,30,.10), inset 0 1px 0 rgba(255,255,255,.7);
+        }
+      }
       .mob-book-bar.show { transform: none; }
       .mob-book-bar a {
         display: flex; align-items: center; justify-content: center; gap: 7px;
@@ -2864,6 +2874,9 @@
       transition: opacity 1.8s ease, filter 2.4s ease, transform 3s cubic-bezier(.22,.61,.36,1);
     }
     .ma.in .ma-bg { opacity: 1; filter: none; transform: none; }
+    /* 技法「ブリージング」（12/5）：浮かび上がったあと、写真が呼吸するように、ごくゆっくり寄って戻る */
+    @keyframes maBreathe { from { transform: scale(1); } to { transform: scale(1.045); } }
+    .ma.in .ma-bg { animation: maBreathe 14s ease-in-out 3.2s infinite alternate; }
     .ma-bg::after {   /* 右側を少し暗くして、文字を読みやすく */
       content: ''; position: absolute; inset: 0;
       background: linear-gradient(90deg, rgba(20,13,6,0) 40%, rgba(20,13,6,.55) 100%);
@@ -2899,6 +2912,7 @@
     }
     @media (prefers-reduced-motion: reduce) {
       .ma-copy span, .ma-bg { transition: none; opacity: 1; filter: none; transform: none; }
+      .ma.in .ma-bg { animation: none; }
     }
 
     /* ===== 写真の見せ方：ほわっと浮かび上がる =====
@@ -3205,24 +3219,38 @@
         </div>
       </div>
 
-      <!-- 冬こそ温活 -->
-      <div class="news-card fade-up">
-        <img src="images/nuka-woman.webp" alt="冬の温活に 米ぬか酵素浴｜体の芯から温まる完全個室の酵素風呂｜兵庫・加古川・播磨町・明石・神戸" class="news-card-img" loading="lazy">
+      <!-- 年末年始くじ引きキャンペーン（2027/1/11を過ぎたら自動で非表示） -->
+      <div class="news-card fade-up" data-until="2027-01-11">
+        <img src="images/kuji-2026.webp" alt="年末年始くじ引きキャンペーン 2026年12月10日〜2027年1月11日｜ハズレなし・酵素風呂無料券やマスターV3無料券が当たる｜米ぬか酵素浴 田（でん）加古川・播磨町" class="news-card-img" style="aspect-ratio: auto;" loading="lazy">
         <div class="news-card-body">
-          <span class="news-card-tag" style="background: #3C6E88;">季節のおすすめ</span>
-          <p class="news-card-period">寒い季節のおすすめ 🍂❄️</p>
-          <h3 class="news-card-title">冬こそ、米ぬか酵素浴で温活を</h3>
+          <span class="news-card-tag" style="background: #B23A2E;">キャンペーン</span>
+          <p class="news-card-period">2026年12月10日（木）〜 2027年1月11日（月）</p>
+          <h3 class="news-card-title">年末年始くじ引きキャンペーン（ハズレなし！）</h3>
           <p class="news-card-text">
-            寒さが深まるこれからの季節は、<strong>冷え・乾燥・だるさ</strong>が気になる方が増える時期です。<br><br>
-            米ぬか酵素浴は、電気やお湯ではなく<strong>米ぬかの自然発酵熱</strong>で、体の芯からじんわり温めます。たった15分ほどの入酵で、サウナや岩盤浴とはひと味違う、<strong>芯からぽかぽか続く温もり</strong>を体感いただけます♨️<br><br>
-            <strong>■ 冬の温活におすすめの理由</strong><br>
-            ○ 体の芯から温まり、湯冷めしにくい<br>
-            ○ 全身からじんわり汗をかいてすっきり<br>
-            ○ 乾燥しがちな季節の肌メンテナンスにも<br>
-            ○ 完全個室だから、人目を気にせずゆっくり<br><br>
-            加古川・明石・神戸・姫路エリアで「冬の冷え対策」「温活」をお探しの方、ぜひ一度ご体感ください。ご予約・ご相談は公式LINEまたはお電話で承っています。
+            今年もたくさんのご来店、本当にありがとうございました。感謝の気持ちをこめて、年末恒例のくじ引きを行います🎍<br>
+            期間中、<strong>回数券（チケット）をご購入の方は、1枚につき1回</strong>くじを引いていただけます。<strong>ハズレはありません。</strong><br><br>
+
+            <strong>■ 景品</strong><br>
+            Ａ 酵素風呂 無料券（5組）<br>
+            Ｂ マスターV3 無料券（5組）<br>
+            Ｃ 玄米酵素 お試し5日分（5組）<br>
+            Ｄ わかめ麺（5組）<br>
+            Ｅ 米油（5組）<br>
+            Ｆ スキンケアパウチセット（クレンジング・ローション・クリーム）（10組）<br>
+            上記以外の方には、<strong>店内商品で使える500円券</strong>が当たります！<br><br>
+
+            <strong>■ くじを引く方へ</strong><br>
+            くじを引く方には、当店公式LINEのお友だち登録をお願いしております。無料券・500円券は、公式LINEでお送りします。<br><br>
+
+            <strong>■ 注意事項</strong><br>
+            ○ 景品の変更・交換はできません<br>
+            ○ 店内商品500円券は、次回のご来店時からご利用いただけます<br>
+            ○ LINEポイント（500円券など）との併用はできません<br>
+            ○ 各チケットには有効期限がございます。すでにチケットをお持ちの方も、今一度、有効期限をご確認ください<br><br>
+
+            でんちゃん・ぬかちゃん共々、皆さまのご来店を心よりお待ちしております。
           </p>
-          <a href="https://miniapp.line.me/2007214431-nL5Yq5oB#booking" target="_blank" rel="noopener" style="display:inline-block; margin-top:14px; padding:11px 26px; background:#06C755; color:#fff; font-size:13.5px; letter-spacing:0.04em; border-radius:30px; text-decoration:none; box-shadow:0 4px 14px rgba(6,199,85,0.35);">💬 公式LINEでご予約・ご相談</a>
+          <a href="https://page.line.me/182ficqy?oat_content=url&openQrModal=true" target="_blank" rel="noopener" style="display:inline-block; margin-top:14px; padding:11px 26px; background:#06C755; color:#fff; font-size:13.5px; letter-spacing:0.04em; border-radius:30px; text-decoration:none; box-shadow:0 4px 14px rgba(6,199,85,0.35);">💬 公式LINEのお友だち登録はこちら</a>
         </div>
       </div>
 
