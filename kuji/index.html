@@ -227,19 +227,19 @@
 
   // 景品（x, y, w, h はチラシ画像 1041×1280 の上の位置）
   var PRIZES = [
-    { id: "A", name: "酵素風呂 無料券",       short: "酵素風呂",     kind: "coupon", unit: "組", dec: 3, jan: 2,
+    { id: "A", name: "酵素風呂 無料券",       short: "酵素風呂",     kind: "coupon", unit: "組", dec: 5, jan: 0,
       staff: "LINEでクーポン「酵素風呂 無料券」と定型文「くじA 酵素風呂無料券」を送り、タグ「くじA 酵素風呂」を付ける" },
-    { id: "B", name: "マスターV3 無料券",     short: "マスターV3",   kind: "coupon", unit: "組", dec: 3, jan: 2,
+    { id: "B", name: "マスターV3 無料券",     short: "マスターV3",   kind: "coupon", unit: "組", dec: 5, jan: 0,
       staff: "LINEでクーポン「マスターV3 無料券」と定型文「くじB マスターV3無料券」を送り、タグ「くじB マスターV3」を付ける" },
-    { id: "C", name: "玄米酵素 お試し5日分",   short: "玄米酵素",     kind: "item",   unit: "組", dec: 3, jan: 2,
+    { id: "C", name: "玄米酵素 お試し5日分",   short: "玄米酵素",     kind: "item",   unit: "組", dec: 5, jan: 0,
       staff: "品物（玄米酵素 お試し5日分）をお渡しする" },
-    { id: "D", name: "わかめ麺",               short: "わかめ麺",     kind: "item",   unit: "組", dec: 3, jan: 2,
+    { id: "D", name: "わかめ麺",               short: "わかめ麺",     kind: "item",   unit: "組", dec: 5, jan: 0,
       staff: "品物（わかめ麺）をお渡しする" },
-    { id: "E", name: "米油",                   short: "米油",         kind: "item",   unit: "組", dec: 3, jan: 2,
+    { id: "E", name: "米油",                   short: "米油",         kind: "item",   unit: "組", dec: 5, jan: 0,
       staff: "品物（米油）をお渡しする" },
-    { id: "F", name: "スキンケアパウチセット", short: "スキンケア",   kind: "item",   unit: "組", dec: 6, jan: 4,
+    { id: "F", name: "スキンケアパウチセット", short: "スキンケア",   kind: "item",   unit: "組", dec: 10, jan: 0,
       staff: "品物（スキンケアパウチセット）をお渡しする" },
-    { id: "Y", name: "店内商品500円引き券",    short: "500円引き券",  kind: "coupon", unit: "枚", dec: 79, jan: 36, hidden: true,
+    { id: "Y", name: "店内商品500円引き券",    short: "500円引き券",  kind: "coupon", unit: "枚", dec: 115, jan: 0, hidden: true,
       staff: "LINEでクーポン「店内商品500円引き券」と定型文「くじ 500円引き券」を送り、タグ「くじ 500円」を付ける" }
   ];
 
@@ -514,7 +514,7 @@
       "<h3>当たった記録（新しい順）</h3>" +
       (logItems ? "<ol reversed>" + logItems + "</ol>" : "<p class='note'>まだありません</p>") +
       "<h3>練習のあと</h3>" +
-      "<p class='note'>練習で引いた分を消して、はじめの数（12月：酵素風呂3・マスターV3 3・玄米酵素3・わかめ麺3・米油3・スキンケア6・500円引き券79）にもどします。</p>" +
+      "<p class='note'>練習で引いた分を消して、はじめの数（" + PRIZES.map(function (p) { return p.short + " " + p.dec + p.unit; }).join("・") + "、1月1日に足す分は" + (PRIZES.some(function (p) { return p.jan > 0; }) ? PRIZES.map(function (p) { return p.short + " " + p.jan; }).join("・") : "なし") + "）にもどします。</p>" +
       "<button class='btn danger' id='reset'>全部はじめにもどす</button>";
 
     staffInner.querySelectorAll(".pm").forEach(function (b) {
