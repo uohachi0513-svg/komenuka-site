@@ -29,7 +29,7 @@
     -webkit-user-select: none;
     user-select: none;
   }
-  .wrap { max-width: max(320px, min(600px, calc((100dvh - 310px) / 1.27))); margin: 0 auto; padding-bottom: 8px; }
+  .wrap { max-width: max(320px, min(600px, calc((100dvh - 360px) / 1.27))); margin: 0 auto; padding-bottom: 8px; }
 
   /* 見出し・景品の一覧 */
   .head img { width: 100%; height: auto; display: block; }
@@ -38,6 +38,32 @@
     width: 100%; height: auto; display: block; border-radius: 14px;
     border: 2px solid #f0d49a; box-shadow: 0 3px 8px rgba(140, 80, 0, .18);
   }
+  /* 残りの数（「残りの数を見る」を押したときだけ出す） */
+  .lineup { container-type: inline-size; }
+  .prow { position: relative; }
+  .rbadge {
+    display: none; position: absolute; right: 1.5cqw; top: 50%; transform: translateY(-50%);
+    width: 21cqw; height: 78%; max-height: 13cqw;
+    flex-direction: column; align-items: center; justify-content: center; line-height: 1;
+    background: radial-gradient(circle at 35% 30%, #e8413a, var(--red) 60%, var(--red-dark));
+    color: #fff; border-radius: 40% / 50%; border: 0.6cqw solid #f7d27a;
+    box-shadow: 0 0.5cqw 1.5cqw rgba(0,0,0,.3); text-align: center;
+  }
+  body.show-remain .rbadge { display: flex; }
+  .rbadge .s { font-size: 2.8cqw; font-weight: 700; }
+  .rbadge .n { font-size: 6cqw; font-weight: 800; margin-top: .3cqw; }
+  .rbadge .n small { font-size: 3.2cqw; margin-left: .1em; }
+  .rbadge.out { background: #9a9087; border-color: #e2dbd1; }
+  .rbadge.out .n { font-size: 3.8cqw; }
+  .rbadge.soon { background: #fff6db; color: var(--red-dark); border-color: var(--red); }
+  .rbadge.soon .n { font-size: 3.4cqw; }
+  .remain-btn {
+    display: block; margin: 12px auto 0; padding: 8px 22px; border-radius: 22px;
+    border: 2px solid var(--gold); background: #fffaf0; color: var(--red-dark);
+    font-size: clamp(15px, 4vw, 19px); font-weight: 700; font-family: inherit; cursor: pointer;
+  }
+  body.show-remain .remain-btn { background: var(--gold); color: #fff; border-color: #d29a2a; }
+
   .hazure { padding: 8px 4px 0; }
   .hazure img { width: 100%; height: auto; display: block; }
 
@@ -161,12 +187,12 @@
 <div class="wrap">
   <div class="head"><img src="img/head.jpg" alt="米ぬか酵素浴 田 年末年始くじ引きキャンペーン 豪華景品はこちら"></div>
   <div class="lineup">
-    <img src="img/A.jpg" alt="A 酵素風呂 無料券">
-    <img src="img/B.jpg" alt="B マスターV3 無料券">
-    <img src="img/C.jpg" alt="C 玄米酵素 お試し5日分">
-    <img src="img/D.jpg" alt="D わかめ麺">
-    <img src="img/E.jpg" alt="E 米油">
-    <img src="img/F.jpg" alt="F スキンケアパウチセット">
+    <div class="prow"><img src="img/A.jpg" alt="A 酵素風呂 無料券"><div class="rbadge" data-id="A"></div></div>
+    <div class="prow"><img src="img/B.jpg" alt="B マスターV3 無料券"><div class="rbadge" data-id="B"></div></div>
+    <div class="prow"><img src="img/C.jpg" alt="C 玄米酵素 お試し5日分"><div class="rbadge" data-id="C"></div></div>
+    <div class="prow"><img src="img/D.jpg" alt="D わかめ麺"><div class="rbadge" data-id="D"></div></div>
+    <div class="prow"><img src="img/E.jpg" alt="E 米油"><div class="rbadge" data-id="E"></div></div>
+    <div class="prow"><img src="img/F.jpg" alt="F スキンケアパウチセット"><div class="rbadge" data-id="F"></div></div>
   </div>
   <div class="hazure"><img src="img/hazure.jpg" alt="ハズレなし！上記以外の方は店内商品で使える500円券が当たります"></div>
   <div class="draw-area">
@@ -175,6 +201,7 @@
       <div class="small">ボタンを押して、くじを引いてください</div>
     </div>
     <button class="draw-btn" id="drawBtn">くじを引く</button>
+    <button class="remain-btn" id="remainBtn">残りの数を見る</button>
     <button class="staff-link" id="staffLink">お店用</button>
   </div>
 </div>
@@ -263,9 +290,31 @@
   function janPending(id) { return !state.janDone && state.jan[id] > 0; }
 
   // ===== お客様の画面 =====
-  // 残りの数は、お客様の画面には出さない（お店用の画面だけで見る）
+  // 残りの数は、ふだんは出さない。「残りの数を見る」を押したときだけ、景品の横に出す（もう一度押すと消える）
+  // 500円引き券の数は出さない
+  var remainBtn = document.getElementById("remainBtn");
+  remainBtn.addEventListener("click", function () {
+    releaseJanIfDue();
+    document.body.classList.toggle("show-remain");
+    render();
+  });
   function render() {
     document.getElementById("drawBtn").disabled = false;
+    var on = document.body.classList.contains("show-remain");
+    remainBtn.textContent = on ? "残りの数をかくす" : "残りの数を見る";
+    document.querySelectorAll(".rbadge").forEach(function (b) {
+      var p = prize(b.dataset.id), n = state.stock[p.id];
+      b.className = "rbadge";
+      if (n > 0) {
+        b.innerHTML = '<span class="s">のこり</span><span class="n">' + n + "<small>" + p.unit + "</small></span>";
+      } else if (janPending(p.id)) {
+        b.classList.add("soon");
+        b.innerHTML = '<span class="s">1月1日に</span><span class="n">追加</span>';
+      } else {
+        b.classList.add("out");
+        b.innerHTML = '<span class="n">おわり</span>';
+      }
+    });
   }
 
   // ===== 効果音（sounds フォルダ：ドラムロール・ジャン・拍手と歓声） =====
