@@ -225,6 +225,15 @@
   var STORAGE_KEY = "den_kuji_2026_v1";
   var DRAW_MS = 2200;                // くじ箱がゆれている時間（ドラムロールの長さと同じ）
 
+  // 当たりやすさの決め方（日にちに合わせて自動で変わる）
+  //   当たりやすさ ＝ 残っている当たりの数 ÷ 終わりの日までに引きそうな人数
+  //   引きそうな人数 ＝ 1日に引く人数の見込み × 終わりの日までの日数（今日をふくむ） − 今日もう引いた人数
+  //   1日に引く人数の見込みは、はじめは GUESS_PER_DAY 人。引いた人数に合わせて少しずつ変わる
+  var START_DATE = "2026-12-10";     // くじの始まりの日
+  var END_DATE = "2027-01-11";       // くじの終わりの日
+  var GUESS_PER_DAY = 3;             // はじめの見込み：1日に3人（去年の約100人 ÷ 33日）
+  var GUESS_WEIGHT_DAYS = 5;         // はじめの見込みを、何日分の実績と同じ重さで見るか
+
   // 景品（x, y, w, h はチラシ画像 1041×1280 の上の位置）
   var PRIZES = [
     { id: "A", name: "酵素風呂 無料券",       short: "酵素風呂",     kind: "coupon", unit: "組", dec: 5, jan: 0,
@@ -239,7 +248,7 @@
       staff: "品物（米油）をお渡しする" },
     { id: "F", name: "スキンケアパウチセット", short: "スキンケア",   kind: "item",   unit: "組", dec: 10, jan: 0,
       staff: "品物（スキンケアパウチセット）をお渡しする" },
-    { id: "Y", name: "店内商品500円引き券",    short: "500円引き券",  kind: "coupon", unit: "枚", dec: 115, jan: 0, hidden: true,
+    { id: "Y", name: "店内商品500円引き券",    short: "500円引き券",  kind: "coupon", unit: "枚", dec: 0, jan: 0, hidden: true, unlimited: true,
       staff: "LINEでクーポン「店内商品500円引き券」と定型文「くじ 500円引き券」を送り、タグ「くじ 500円」を付ける" }
   ];
 
@@ -286,7 +295,26 @@
     }
   }
   function prize(id) { for (var i = 0; i < PRIZES.length; i++) if (PRIZES[i].id === id) return PRIZES[i]; }
-  function total() { var n = 0; PRIZES.forEach(function (p) { n += state.stock[p.id]; }); return n; }
+  function prizesLeft() { var n = 0; PRIZES.forEach(function (p) { if (!p.unlimited) n += state.stock[p.id]; }); return n; }
+  function dayNum(str) { var a = str.split("-"); return Date.UTC(+a[0], +a[1] - 1, +a[2]) / 86400000; }
+
+  // 次の1回で当たり（A〜F）が出る見込みを計算する
+  function chanceInfo() {
+    var today = todayStr();
+    var eff = today < START_DATE ? START_DATE : today;          // 始まる前の練習は、初日として計算
+    var daysLeft = Math.max(1, dayNum(END_DATE) - dayNum(eff) + 1);
+    var elapsed = Math.max(0, dayNum(eff) - dayNum(START_DATE));  // きのうまでの日数
+    var before = 0, todayN = 0;
+    state.log.forEach(function (l) {
+      if (l.type !== "draw" || !l.d || l.d < START_DATE) return;
+      if (l.d < eff) before++; else if (l.d === eff) todayN++;
+    });
+    var rate = (before + GUESS_PER_DAY * GUESS_WEIGHT_DAYS) / (elapsed + GUESS_WEIGHT_DAYS);
+    var expect = Math.max(1, rate * daysLeft - todayN);
+    var left = prizesLeft();
+    var p = left <= 0 ? 0 : Math.min(1, left / expect);
+    return { left: left, daysLeft: daysLeft, rate: rate, expect: expect, p: p };
+  }
   function janPending(id) { return !state.janDone && state.jan[id] > 0; }
 
   // ===== お客様の画面 =====
@@ -363,22 +391,22 @@
   document.getElementById("drawBtn").addEventListener("click", function () {
     if (drawing) return;
     releaseJanIfDue();
-    var t = total();
-    if (t === 0) {
-      showMessage("くじ箱が空になりました。\nお店の人を呼んでください。");
-      return;
-    }
     drawing = true;
     this.disabled = true;
     playDrawSounds();
-    var r = randInt(t), got = null;
-    for (var i = 0; i < PRIZES.length; i++) {
-      var p = PRIZES[i];
-      if (r < state.stock[p.id]) { got = p; break; }
-      r -= state.stock[p.id];
+    // 当たりが出るかを決め、出るなら、残りの多い景品ほど出やすく選ぶ。出ないときは500円引き券
+    var info = chanceInfo(), got = prize("Y");
+    if (info.left > 0 && randInt(1000000) < info.p * 1000000) {
+      var r = randInt(info.left);
+      for (var i = 0; i < PRIZES.length; i++) {
+        var p = PRIZES[i];
+        if (p.unlimited) continue;
+        if (r < state.stock[p.id]) { got = p; break; }
+        r -= state.stock[p.id];
+      }
     }
-    state.stock[got.id] -= 1;
-    state.log.push({ t: nowLabel(), type: "draw", id: got.id });
+    if (!got.unlimited) state.stock[got.id] -= 1;
+    state.log.push({ t: nowLabel(), d: todayStr(), type: "draw", id: got.id });
     save();
 
     overlay.innerHTML = '<div class="shake-box"><img src="img/box.jpg" alt=""><p>なにが出るかな…</p></div>';
@@ -474,12 +502,30 @@
     return -1;
   }
 
+  function chanceHTML() {
+    var c = chanceInfo();
+    var pct = Math.round(c.p * 100);
+    var head = c.left <= 0 ? "当たりはもう残っていません。次からは500円引き券になります。"
+      : c.p >= 1 ? "次の方は、必ず当たりが出ます。"
+      : "次の1回で当たりが出る見込み：約" + pct + "％（" + Math.max(1, Math.round(1 / c.p)) + "人に1人くらい）";
+    return "<div class='status'><b>" + head + "</b><br>" +
+      "残りの当たり " + c.left + "本・終わりの" + END_DATE.replace(/^\d+-0?(\d+)-0?(\d+)$/, "$1月$2日") + "まで、今日をふくめてあと" + c.daysLeft + "日・" +
+      "1日に引く人の見込み 約" + (Math.round(c.rate * 10) / 10) + "人<br>" +
+      "<span style='font-size:12px;color:#666'>はじめは1日3人として計算し、引いた人数に合わせて見込みが変わります。来る人が少ないほど、また終わりの日が近いほど、当たりやすくなります。</span></div>";
+  }
+
   function renderStaff() {
     releaseJanIfDue();
     var rows = "", sumStock = 0, sumWon = 0, sumJan = 0;
     PRIZES.forEach(function (p) {
       var w = wonCount(p.id);
-      sumStock += state.stock[p.id]; sumWon += w; sumJan += state.janDone ? 0 : state.jan[p.id];
+      sumWon += w;
+      if (p.unlimited) {
+        rows += "<tr><td>" + p.short + "<br><span style='font-size:11px;color:#888'>（当たりが出なかった方）</span></td>" +
+          "<td>数の制限なし</td><td><span class='num'>" + w + "</span></td><td>—</td></tr>";
+        return;
+      }
+      sumStock += state.stock[p.id]; sumJan += state.janDone ? 0 : state.jan[p.id];
       rows += "<tr><td>" + (p.hidden ? "" : p.id + " ") + p.short + (p.hidden ? "<br><span style='font-size:11px;color:#888'>（お客様には数を見せない）</span>" : "") + "</td>" +
         "<td><button class='pm' data-a='stock' data-id='" + p.id + "' data-d='-1'>−</button> <span class='num'>" + state.stock[p.id] + "</span> <button class='pm' data-a='stock' data-id='" + p.id + "' data-d='1'>＋</button></td>" +
         "<td><span class='num'>" + w + "</span></td>" +
@@ -505,6 +551,7 @@
       "<h3>くじ箱の中身</h3>" +
       "<table><tr><th>景品</th><th>いまの残り</th><th>当たった数</th><th>1月1日に足す分</th></tr>" + rows + "</table>" +
       "<p class='note'>当たりを急いで足したいときは「いまの残り」の＋を押します。お客様の画面にすぐ出ます。品物の景品は、お店に在庫があるか先に確かめてください。</p>" +
+      "<h3>いまの当たりやすさ</h3>" + chanceHTML() +
       "<h3>1月分</h3>" +
       "<div class='status'>" + (state.janDone ? "1月分は、もうくじ箱に入れました。" :
         JAN_DATE.replace(/^(\d+)-0?(\d+)-0?(\d+)$/, "$1年$2月$3日") + "になったら、上の「1月1日に足す分」が自動でくじ箱に入ります。<br>" +
@@ -514,7 +561,7 @@
       "<h3>当たった記録（新しい順）</h3>" +
       (logItems ? "<ol reversed>" + logItems + "</ol>" : "<p class='note'>まだありません</p>") +
       "<h3>練習のあと</h3>" +
-      "<p class='note'>練習で引いた分を消して、はじめの数（" + PRIZES.map(function (p) { return p.short + " " + p.dec + p.unit; }).join("・") + "、1月1日に足す分は" + (PRIZES.some(function (p) { return p.jan > 0; }) ? PRIZES.map(function (p) { return p.short + " " + p.jan; }).join("・") : "なし") + "）にもどします。</p>" +
+      "<p class='note'>練習で引いた分を消して、はじめの数（" + PRIZES.filter(function (p) { return !p.unlimited; }).map(function (p) { return p.short + " " + p.dec + p.unit; }).join("・") + "、1月1日に足す分は" + (PRIZES.some(function (p) { return p.jan > 0; }) ? PRIZES.filter(function (p) { return !p.unlimited; }).map(function (p) { return p.short + " " + p.jan; }).join("・") : "なし") + "）にもどします。500円引き券は数の制限なしです。</p>" +
       "<button class='btn danger' id='reset'>全部はじめにもどす</button>";
 
     staffInner.querySelectorAll(".pm").forEach(function (b) {
@@ -538,7 +585,7 @@
       var i = lastDrawIndex(); if (i < 0) return;
       var p = prize(state.log[i].id);
       confirmBox("直前のくじ「" + p.name + "」を取り消して、くじ箱にもどしますか。", "取り消す", function () {
-        state.stock[p.id] += 1;
+        if (!p.unlimited) state.stock[p.id] += 1;
         state.log.splice(i, 1);
         state.log.push({ t: nowLabel(), type: "undo", id: p.id });
         save(); renderStaff();
