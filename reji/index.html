@@ -215,11 +215,11 @@
 
 <script>
 // ── ここにスプレッドシートの受付URLを入れると本番になる。空のあいだは練習用 ──
-const ENDPOINT = '';
+const ENDPOINT = 'https://script.google.com/macros/s/AKfycbxq16g_6ER5xfJ8q-DY4gnzTwwfIzzGSE9FZnJhlcMYJIMELES7IR8D9EEKQMFgYGCd/exec';
 
 const LIVE = ENDPOINT !== '';
 const KEY_SALES = LIVE ? 'reji_sales' : 'reji_sales_practice'; // 練習の記録は本番に混ざらない
-const KEY_CONF = 'reji_conf';
+const KEY_CONF = LIVE ? 'reji_conf' : 'reji_conf_practice';
 const KEY_PASS = 'reji_pass';
 const KEEP_DAYS = 90; // 送り終わった記録をiPadに残す日数（スプレッドシートにはずっと残る）
 
