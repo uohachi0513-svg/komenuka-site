@@ -564,8 +564,22 @@ const acts = {
     nameBox('お名前を直す', c.name, name => { c.name = name; save(); render(); });
   },
 
-  sell() {
+  sell(el, skip) {
     const c = db.customers.find(x => x.id === selected);
+    // レジで会計が済んで、まだお渡ししていない券があるときは、二重のお会計にならないよう先に聞く
+    const ps = HOST && !skip ? HOST.pending() : [];
+    if (ps.length) {
+      const nm = p => `${fullName(TYPES.find(x => x.key === p.key))}${p.qty > 1 ? ` ${p.qty}枚` : ''}`;
+      const owner = p => { const o = p.cid && db.customers.find(x => x.id === p.cid); return o && o.id !== c.id ? `<br><small>（${esc(o.name)} 様にお渡しする予定のもの）</small>` : ''; };
+      const b0 = openBox(`<h2>レジでお会計が済んだ回数券が、まだお渡しされていません</h2>
+        <p class="note">同じ回数券をここで売ると、お会計が2回になります。レジで会計した券をお渡しするときは、下の券を選んでください。</p>
+        <div class="types">${ps.map((p, i) => `<button data-i="${i}"><b>${nm(p)} を ${esc(c.name)} 様にお渡しする</b>${owner(p)}</button>`).join('')}</div>
+        <div class="two"><button class="gray" id="no0">やめる</button><button class="gray" id="new0">ちがう券を売る</button></div>`);
+      b0.querySelectorAll('[data-i]').forEach(b => b.onclick = () => handOver(ps[+b.dataset.i], c));
+      b0.querySelector('#no0').onclick = closeBox;
+      b0.querySelector('#new0').onclick = () => acts.sell(null, true);
+      return;
+    }
     let pick = null, qty = 1;
     const box = openBox(`<h2>${esc(c.name)} 様に回数券を売る</h2>
       <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b>${priceText(t)}・有効期限：${termText(t)}</button>`).join('')}</div>
@@ -843,8 +857,9 @@ function doneBox(head, body, art = '', after, label = '閉じる') {
 }
 
 // ===== レジでお会計が済んだ回数券を、お客様にお渡しする =====
-function handOver() {
-  const p = HOST && HOST.pending()[0];
+// p0：どのお渡し待ちか（なければ一番上）　c0：お渡しするお客様が決まっているとき
+function handOver(p0, c0) {
+  const p = p0 && p0.key ? p0 : HOST && HOST.pending()[0];
   if (!p) return;
   const t = TYPES.find(x => x.key === p.key), ex = addMonths(today(), t.months);
   const give = c => {
@@ -864,9 +879,9 @@ function handOver() {
     const b2 = openBox(`<h2>ファーストチケットは、お一人様一枚限りです</h2>
       <p class="note">${esc(c.name)} 様は、すでにファーストチケットをお持ちです（使い終わった券も含みます）。それでもお渡ししますか？</p>
       <div class="two"><button class="gray" id="no2">選び直す</button><button class="big brown" id="ok2">それでもお渡しする</button></div>`);
-    b2.querySelector('#no2').onclick = handOver; b2.querySelector('#ok2').onclick = doIt;
+    b2.querySelector('#no2').onclick = known ? closeBox : () => handOver(p); b2.querySelector('#ok2').onclick = doIt;
   };
-  const known = p.cid && db.customers.find(c => c.id === p.cid);
+  const known = c0 && c0.id ? c0 : p.cid && db.customers.find(c => c.id === p.cid);
   if (known) return give(known);
   const box = openBox(`<h2>回数券をお渡しします</h2>
     <div class="confirm">${fullName(t)}${p.qty > 1 ? ` × ${p.qty}枚` : ''}<br><small>有効期限：${jp(ex)}まで</small></div>
