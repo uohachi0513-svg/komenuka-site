@@ -36,6 +36,13 @@
   header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
   .sync { font-size: 14px; color: var(--sub); margin-right: auto; }
   .sync.warn { color: var(--red); font-weight: 700; }
+  /* 上の切り替え：レジ／回数券 */
+  .tabs { display: flex; background: var(--soft); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; }
+  .tabs button { border: 0; background: none; border-radius: 9px; padding: 8px 20px; font-size: 18px; font-weight: 700; color: var(--sub); white-space: nowrap; }
+  .tabs button.on { background: var(--main); color: #fff; }
+  .badge { display: inline-block; margin-left: 6px; background: var(--red); color: #fff; border-radius: 8px; padding: 1px 7px; font-size: 13px; vertical-align: 2px; }
+  #kai { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
+  .line .for { display: block; font-size: 13px; color: var(--green); font-weight: 700; }
   .hbtn { border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 16px; white-space: nowrap; }
 
   main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 340px; }
@@ -181,6 +188,7 @@
     .grid.many { grid-template-columns: 1fr 1fr; }
     .ghead { top: -10px; margin-top: -10px; padding-top: 10px; }
     header h1 { display: none; }
+    .tabs button { padding: 7px 12px; font-size: 16px; }
     .hbtn { padding: 9px 11px; font-size: 15px; }
     .total { padding: 8px 14px 10px; }
     .total .yen { font-size: 27px; }
@@ -194,6 +202,7 @@
   <div class="practice" id="practice" hidden>練習用です（スプレッドシートには送りません）</div>
   <header>
     <h1>田 レジ</h1>
+    <div class="tabs" id="tabs" hidden><button class="on" data-tab="reji">レジ</button><button data-tab="kai">回数券<span class="badge" id="kaiBadge" hidden></span></button></div>
     <span class="sync" id="sync"></span>
     <button class="hbtn" id="openDay">今日の売上</button>
     <button class="hbtn" id="openSet">設定</button>
@@ -210,6 +219,7 @@
       </div>
     </section>
   </main>
+  <iframe id="kai" title="回数券" hidden></iframe>
 </div>
 <div id="modal"></div>
 
@@ -242,7 +252,9 @@ const DEFAULT_CONF = {
     { name: 'レンタルタオル', price: 220, cat: '酵素浴' },
     { name: 'マスターV3', price: 1650, cat: 'マスターV3' },
     { name: 'マスターV3 回数券を使う', price: 0, cat: 'マスターV3' },
-    { name: 'マスターV3の回数券', price: null, cat: 'マスターV3' },
+    { name: 'マスターV3 3回券', price: 4800, cat: 'マスターV3' },
+    { name: 'マスターV3 7回券', price: 10990, cat: 'マスターV3' },
+    { name: 'マスターV3 10回券', price: 15500, cat: 'マスターV3' },
     { name: '米油', price: null, cat: '店内商品' },
     { name: 'そのほかの商品', price: null, cat: '店内商品' },
     // 玄米酵素は、お店の手書きの価格表（2026/12/9に本人から写真）のとおり。にじんで読めない5つは入れない
@@ -296,6 +308,18 @@ const load = (k, def) => { try { return JSON.parse(localStorage.getItem(k)) ?? d
 const sumOf = lines => lines.reduce((a, l) => a + l.price * l.qty, 0);
 
 let conf = load(KEY_CONF, null) || structuredClone(DEFAULT_CONF);
+// 前に「設定」で保存したiPadでも、マスターV3の回数券を3種類のボタンにする
+{ const i = conf.items.findIndex(it => it.name === 'マスターV3の回数券' && it.price === null);
+  if (i >= 0) { conf.items.splice(i, 1, ...DEFAULT_CONF.items.filter(it => /^マスターV3 \d+回券$/.test(it.name)).map(it => ({ ...it }))); localStorage.setItem(KEY_CONF, JSON.stringify(conf)); } }
+
+// ── 回数券（kaisuken.html を、同じ画面の中に出す） ──
+// スプレッドシートに回数券の記録を残す仕組みができるまでは、練習用だけに出す。本番のレジは今までどおり
+const KAISUKEN = !LIVE;
+const KEY_PEND = 'reji_kaisuken_pending_practice'; // お会計が済んで、まだお客様にお渡ししていない回数券
+// レジのボタンの名前 → 回数券の種類
+const TICKET_KEYS = { 'ファーストチケット（5回券）': 'first', '5回券': 'k5', '10回券': 'k10', 'マスターV3 3回券': 'v3_3', 'マスターV3 7回券': 'v3_7', 'マスターV3 10回券': 'v3_10' };
+const isUseItem = it => /回数券を使う/.test(it.name);
+let pending = load(KEY_PEND, []);
 let sales = load(KEY_SALES, []);
 let cart = [];
 let group = null; // 開いている分類。null は最初の画面
@@ -324,7 +348,7 @@ function renderItems() {
 function openGroup(g) { group = g; renderItems(); $('items').scrollTop = 0; }
 
 function addLine(it, price) {
-  const same = cart.find(l => l.name === it.name && l.price === price);
+  const same = cart.find(l => l.name === it.name && l.price === price && !l.for);
   if (same) same.qty++;
   else cart.push({ name: it.name, cat: it.cat, sub: it.sub, price, qty: 1 });
   renderCart();
@@ -349,7 +373,7 @@ function renderCart() {
   $('lines').innerHTML = cart.length ? cart.map((l, i) => l.bulk ?
     `<div class="line off"><div class="top"><span>${esc(l.name)}</span><span>${yen(l.price)}</span></div>
      <div class="bottom"><button class="mini" data-bulk="off">割引を外す</button></div></div>` :
-    `<div class="line"><div class="top"><span>${esc(l.name)}</span><span>${yen(l.price * l.qty)}</span></div>
+    `<div class="line"><div class="top"><span>${esc(l.name)}${l.forName ? `<small class="for">${esc(l.forName)} 様にお渡し</small>` : ''}</span><span>${yen(l.price * l.qty)}</span></div>
      <div class="bottom"><button class="q" data-i="${i}" data-d="-1" aria-label="1つ減らす">−</button><span class="qty">${l.qty}</span>
      <button class="q" data-i="${i}" data-d="1" aria-label="1つ増やす">＋</button><span class="unit">1つ ${yen(l.price)}</span></div></div>`).join('')
     : '<div class="empty">左のボタンを押すと<br>ここに入ります</div>';
@@ -366,6 +390,7 @@ $('items').addEventListener('click', e => {
   const b = e.target.closest('.item');
   if (!b) return;
   const it = conf.items[b.dataset.i];
+  if (KAISUKEN && isUseItem(it)) return showTab('kai'); // 回数券を使うのは、回数券の画面で（レジの記録は自動で入る）
   if (it.price === null) askPrice(it);
   else addLine(it, it.price);
 });
@@ -495,12 +520,16 @@ function finish(method, got) {
     openBox(`<h2>記録できませんでした</h2><p class="note">iPadの空きが足りないようです。この会計は紙に書いておき、Claudeに相談してください。</p><button class="gray" onclick="closeBox()">閉じる</button>`);
     return;
   }
+  const tix = KAISUKEN ? cart.filter(l => TICKET_KEYS[l.name] && l.qty > 0) : [];
+  tix.forEach((l, i) => pending.push({ id: `${sale.id}-${i}`, sale: sale.id, key: TICKET_KEYS[l.name], qty: l.qty, cid: l.for || null }));
+  if (tix.length) savePend();
   cart = [];
   renderCart();
   openGroup(null);
-  openBox(`<div class="done"><h2>記録しました</h2><div>${esc(method)}　${yen(total)}</div>
+  const box = openBox(`<div class="done"><h2>記録しました</h2><div>${esc(method)}　${yen(total)}</div>
     ${got !== null ? `<p style="margin:18px 0 0">おつり</p><div class="chg">${yen(got - total)}</div>` : '<div style="height:24px"></div>'}
-    <button class="big" onclick="closeBox()">次のお会計へ</button></div>`);
+    ${tix.length ? '<button class="big" id="nx">次へ：回数券をお渡しする</button>' : '<button class="big" id="nx">次のお会計へ</button>'}</div>`);
+  box.querySelector('#nx').onclick = () => { closeBox(); if (tix.length) { showTab('kai'); kaiHook()?.handOver(); } };
   flush();
 }
 
@@ -524,7 +553,7 @@ function dayBox(date) {
     </div>
     ${list.length ? list.slice().reverse().map(s => `<div class="sale ${s.voided ? 'void' : ''}"><span class="t">${s.time}</span>
       <span class="w">${s.lines.map(l => esc(l.name) + (l.qty > 1 ? ' ×' + l.qty : '')).join('、')}<br><small>${esc(s.method)}</small></span>
-      <span class="a">${yen(s.total)}</span>${s.voided ? '<span>取り消し済み</span>' : `<button class="mini red" data-void="${s.id}">取り消す</button>`}</div>`).join('')
+      <span class="a">${yen(s.total)}</span>${s.voided ? '<span>取り消し済み</span>' : s.auto ? '<small style="color:var(--sub)">回数券の画面で<br>取り消せます</small>' : `<button class="mini red" data-void="${s.id}">取り消す</button>`}</div>`).join('')
       : '<p class="note" style="text-align:center">この日の記録はありません</p>'}
     <p class="note" style="margin-top:14px">このiPadで打った分だけが出ます。</p>
     <button class="gray" data-a="close">閉じる</button>`, true);
@@ -546,7 +575,16 @@ function voidBox(s) {
   box.addEventListener('click', e => {
     const a = e.target.dataset.a;
     if (!a) return;
-    if (a === 'ok') { s.voided = true; saveSales(); flush(); }
+    if (a === 'ok') {
+      s.voided = true; saveSales(); flush();
+      // まだお渡ししていない回数券は、お渡し待ちから外す。お渡し済みなら、回数券の画面でも取り消してもらう
+      const had = pending.some(p => p.sale === s.id);
+      pending = pending.filter(p => p.sale !== s.id); savePend();
+      if (!had && KAISUKEN && s.lines.some(l => TICKET_KEYS[l.name])) {
+        openBox(`<h2>回数券も取り消してください</h2><p class="note">この会計の回数券は、もうお客様にお渡ししています。上の「回数券」で、そのお客様の券の「売ったのを取り消す」を押してください。</p><button class="big" onclick="closeBox()">わかりました</button>`);
+        return;
+      }
+    }
     dayBox(s.date);
   });
 }
@@ -684,6 +722,61 @@ function passBox() {
     $('passErr').textContent = msg;
     $('passOk').disabled = false;
   });
+}
+
+/* ── 回数券の画面とのやりとり ── */
+const kaiHook = () => { try { return $('kai').contentWindow.kaisukenHook || null; } catch { return null; } };
+function showTab(t) {
+  document.querySelector('main').hidden = t !== 'reji';
+  $('kai').hidden = t !== 'kai';
+  $('openDay').hidden = $('openSet').hidden = t !== 'reji';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  if (t === 'kai') kaiHook()?.refresh();
+}
+function savePend() {
+  localStorage.setItem(KEY_PEND, JSON.stringify(pending));
+  const b = $('kaiBadge');
+  b.hidden = !pending.length;
+  b.textContent = `お渡し待ち ${pending.reduce((a, p) => a + p.qty, 0)}`;
+  kaiHook()?.refresh();
+}
+function newSale(d, lines, method, extra = {}) {
+  return { id: `${ymd(d).replace(/-/g, '')}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${Math.random().toString(36).slice(2, 6)}`,
+    date: ymd(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`, lines, total: sumOf(lines), method, got: null, voided: false, sent: false, voidSent: false, ...extra };
+}
+// 回数券の画面から呼ばれる
+window.rejiHook = {
+  pending: () => pending,
+  handed(id) { pending = pending.filter(p => p.id !== id); savePend(); },
+  // 回数券の画面の「回数券を売る」→ レジのお会計に入れる（だれにお渡しするかも覚えておく）
+  toCart({ key, qty, cid, cname, name, price, cat }) {
+    const it = conf.items.find(x => TICKET_KEYS[x.name] === key) || { name, price, cat };
+    cart.push({ name: it.name, cat: it.cat, price: it.price, qty, for: cid, forName: cname });
+    renderCart(); openGroup(null); showTab('reji');
+  },
+  // 回数券を使ったら、レジの記録にも0円で残す（あとで売上と回数券の数を見くらべられる）
+  recordUse({ name, cat, n }) {
+    const s = newSale(new Date(), [{ name, cat, price: 0, qty: n }], '回数券', { auto: true });
+    sales.push(s); saveSales(); flush(); return s.id;
+  },
+  // 回数券の画面で「取り消す」を押したら、レジの記録も取り消す（まだ残っている人数分は、記録し直す）
+  unrecordUse(id, left) {
+    const s = sales.find(x => x.id === id);
+    if (!s || s.voided) return null;
+    s.voided = true;
+    let nid = null;
+    if (left > 0) {
+      const n = { ...newSale(new Date(), [{ ...s.lines[0], qty: left }], '回数券', { auto: true }), date: s.date, time: s.time };
+      sales.push(n); nid = n.id;
+    }
+    saveSales(); flush(); return nid;
+  },
+};
+if (KAISUKEN) {
+  $('tabs').hidden = false;
+  $('kai').src = 'kaisuken.html?embed=1';
+  $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
+  savePend();
 }
 
 $('practice').hidden = LIVE;
