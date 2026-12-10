@@ -313,9 +313,9 @@ let conf = load(KEY_CONF, null) || structuredClone(DEFAULT_CONF);
   if (i >= 0) { conf.items.splice(i, 1, ...DEFAULT_CONF.items.filter(it => /^マスターV3 \d+回券$/.test(it.name)).map(it => ({ ...it }))); localStorage.setItem(KEY_CONF, JSON.stringify(conf)); } }
 
 // ── 回数券（kaisuken.html を、同じ画面の中に出す） ──
-// スプレッドシートに回数券の記録を残す仕組みができるまでは、練習用だけに出す。本番のレジは今までどおり
-const KAISUKEN = !LIVE;
-const KEY_PEND = 'reji_kaisuken_pending_practice'; // お会計が済んで、まだお客様にお渡ししていない回数券
+// 本番では、回数券の記録もスプレッドシートに残す（「回数券のお客様」「回数券」のシート）。練習用はiPadの中だけ
+const KAISUKEN = true;
+const KEY_PEND = LIVE ? 'reji_kaisuken_pending' : 'reji_kaisuken_pending_practice'; // お会計が済んで、まだお客様にお渡ししていない回数券
 // レジのボタンの名前 → 回数券の種類
 const TICKET_KEYS = { 'ファーストチケット（5回券）': 'first', '5回券': 'k5', '10回券': 'k10', 'マスターV3 3回券': 'v3_3', 'マスターV3 7回券': 'v3_7', 'マスターV3 10回券': 'v3_10' };
 const isUseItem = it => /回数券を使う/.test(it.name);
@@ -716,7 +716,7 @@ function passBox() {
     let msg = '';
     try {
       const r = await post({ type: 'check', pass: v });
-      if (r.ok) { localStorage.setItem(KEY_PASS, v); closeBox(); flush(); return; }
+      if (r.ok) { localStorage.setItem(KEY_PASS, v); closeBox(); flush(); kaiHook()?.refresh(); return; }
       msg = r.error === 'pass' ? '合言葉がちがいます' : r.error === 'locked' ? 'まちがいが続いたので、10分ほど待ってください' : 'うまくいきませんでした（' + r.error + '）';
     } catch { msg = 'つながりませんでした。電波を確かめてください'; }
     $('passErr').textContent = msg;
@@ -746,6 +746,10 @@ function newSale(d, lines, method, extra = {}) {
 }
 // 回数券の画面から呼ばれる
 window.rejiHook = {
+  live: LIVE,
+  // 回数券の記録をスプレッドシートとやりとりする（合言葉はレジと同じ）
+  remote: data => localStorage.getItem(KEY_PASS) ? post(data) : Promise.resolve({ ok: false, error: 'pass' }),
+  askPass: () => passBox(),
   pending: () => pending,
   handed(id) { pending = pending.filter(p => p.id !== id); savePend(); },
   // 回数券の画面の「回数券を売る」→ レジのお会計に入れる（だれにお渡しするかも覚えておく）

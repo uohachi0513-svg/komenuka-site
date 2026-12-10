@@ -26,6 +26,8 @@
 
   .screen { height: 100dvh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .sync { font-size: 13px; color: #7a8a6a; }
+  .sync.warn { color: #b3261e; font-weight: 700; }
   .practice { background: #f3c95b; text-align: center; font-weight: 700; padding: 6px 10px; font-size: 15px; }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
   header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
@@ -215,10 +217,11 @@
   <header>
     <h1>回数券</h1>
     <span class="today" id="today"></span>
+    <span class="sync" id="sync"></span>
     <button class="hbtn scan" data-act="scan" id="scanbtn">受付番号で開く</button>
     <button class="hbtn" data-act="check">今日の確認</button>
     <button class="hbtn" data-act="log">今日使った券</button>
-    <button class="hbtn" data-act="settings">練習の設定</button>
+    <button class="hbtn" data-act="settings" id="setbtn">練習の設定</button>
   </header>
   <div class="pendbar" id="pendbar" hidden></div>
   <main>
@@ -297,9 +300,12 @@ const ART = {
   },
 };
 const SOON_DAYS = 30; // 期限まで30日を切ったら「あと◯日」を出す
-const KEY = 'den-kaisuken-renshu-v1';
 // レジアプリの中（上の「回数券」）に出ているときは、レジとやりとりする
 const HOST = (() => { try { return new URLSearchParams(location.search).has('embed') && window.parent !== window && window.parent.rejiHook || null; } catch (e) { return null; } })();
+// 本番のレジの中では、記録をスプレッドシートに残す（iPadにも写しを置き、電波が切れても使える）
+const SHEET = !!(HOST && HOST.live);
+const KEY = SHEET ? 'den-kaisuken-v1' : 'den-kaisuken-renshu-v1';
+const KEY_SYNC = 'den-kaisuken-synced-v1'; // スプレッドシートに届いたことを確かめた記録の中身（IDごと）
 const useName = ty => `${ty.menu || '酵素浴'} 回数券を使う`;
 
 // ===== 記録（このiPadの中だけ） =====
@@ -311,6 +317,7 @@ function load() {
 // お試し版（お試しサーバー.py で開いたとき）は、記録をパソコンに置いて、スマホと同じ記録を見る
 let SERVER = false, ver = 0, LAN = '', pushing = Promise.resolve(), pend = 0;
 function save() {
+  if (SHEET) { localStorage.setItem(KEY, JSON.stringify(db)); push(); return; }
   if (!SERVER) { localStorage.setItem(KEY, JSON.stringify(db)); return; }
   const body = JSON.stringify({ db });
   pend++;
@@ -325,6 +332,73 @@ async function pull() { // ほかの画面で変わった記録を取りに行�
     ver = j.ver; db = j.db; return true;
   } catch (e) { return false; }
 }
+// ===== スプレッドシートとのやりとり（本番） =====
+// 届いたことを確かめた中身と、今の中身がちがう記録だけを送る。送れなければ、あとで自動で送り直す
+let synced = (() => { try { return JSON.parse(localStorage.getItem(KEY_SYNC)) || {}; } catch (e) { return {}; } })();
+let syncing = false, again = false, syncErr = '', retry = 0;
+const recsOf = () => [...db.customers.map(r => ['c', r]), ...db.tickets.map(r => ['t', r])];
+const dirty = () => recsOf().filter(([, r]) => synced[r.id] !== JSON.stringify(r));
+function viewOf(t) {
+  const c = db.customers.find(x => x.id === t.cid), ty = typeOf(t);
+  const st = { ok: '使える', used: '使い終わり', expired: '期限切れ', void: '取り消し' }[state(t)];
+  return [c ? c.name : '', ty ? fullName(ty) : t.type, t.bought, t.expires || '', String(t.start), String(remain(t)),
+    usesOf(t).map(u => u.date.slice(5).replace('-', '/')).join(' '), codeOf(t), st + (t.source === 'paper' ? '（紙から）' : ''), t.sale || ''];
+}
+async function push() {
+  if (!SHEET) return;
+  if (syncing) { again = true; return; }
+  const ds = dirty();
+  if (!ds.length) { syncErr = ''; showSync(); return; }
+  syncing = true; again = false; showSync();
+  const sent = ds.map(([k, r]) => [k, r.id, JSON.stringify(r)]);
+  try {
+    const res = await HOST.remote({ type: 'k_save',
+      customers: ds.filter(([k]) => k === 'c').map(([, r]) => ({ data: r })),
+      tickets: ds.filter(([k]) => k === 't').map(([, r]) => ({ data: r, view: viewOf(r) })) });
+    if (!res || !res.ok) throw new Error(res && res.error || 'error');
+    sent.forEach(([, id, j]) => { synced[id] = j; });
+    localStorage.setItem(KEY_SYNC, JSON.stringify(synced));
+    syncErr = '';
+  } catch (e) {
+    syncErr = String(e.message || e);
+    if (syncErr === 'pass' && HOST.askPass) HOST.askPass();
+    clearTimeout(retry); retry = setTimeout(push, 30000);
+  }
+  syncing = false; showSync();
+  if (again || (!syncErr && dirty().length)) push();
+}
+// ほかの端末で変わった記録を取りに行く。まだ送れていない記録は、こちらを残す
+async function pullSheet() {
+  if (!SHEET) return false;
+  try {
+    const res = await HOST.remote({ type: 'k_load' });
+    if (!res || !res.ok) throw new Error(res && res.error || 'error');
+    const mine = new Set(dirty().map(([, r]) => r.id));
+    // 同じ記録は中身だけを入れかえる（開いている画面が持っている記録と、つながったままにするため）
+    const merge = (local, remote) => remote.forEach(r => {
+      synced[r.id] = JSON.stringify(r);
+      if (mine.has(r.id)) return; // まだ送れていない、こちらの記録を残す
+      const o = local.find(x => x.id === r.id);
+      if (!o) local.push(r);
+      else { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, r); }
+    });
+    merge(db.customers, res.customers || []);
+    merge(db.tickets, res.tickets || []);
+    db.fakeToday = '';
+    localStorage.setItem(KEY, JSON.stringify(db));
+    localStorage.setItem(KEY_SYNC, JSON.stringify(synced));
+    if (mine.size) push();
+    return true;
+  } catch (e) { syncErr = String(e.message || e); showSync(); return false; }
+}
+function showSync() {
+  const el = $('sync');
+  if (!el || !SHEET) return;
+  const n = dirty().length;
+  el.className = 'sync' + (n && syncErr && !syncing ? ' warn' : '');
+  el.textContent = !n ? 'スプレッドシートに記録ずみ' : syncing ? `送っています ${n}件` : syncErr ? `まだ送れていない記録 ${n}件（自動で送り直します）` : `送っています ${n}件`;
+}
+
 function toast(msg, ms = 3200) {
   const t = $('toast'); t.textContent = msg; t.hidden = false;
   clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
@@ -337,7 +411,7 @@ const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 
 
 // ===== 日付 =====
 function realToday() { const d = new Date(); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
-function today() { return db.fakeToday || realToday(); }
+function today() { return SHEET ? realToday() : db.fakeToday || realToday(); }
 function ymd(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
 function parts(s) { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; }
 // 買った日の「nヶ月後の同じ日付」。その月に同じ日付が無いときは月末
@@ -403,7 +477,8 @@ const $ = id => document.getElementById(id);
 
 function render() {
   renderPend();
-  $('today').textContent = '今日：' + jp(today()) + (db.fakeToday ? '（練習で変えた日付）' : '');
+  $('today').textContent = '今日：' + jp(today()) + (db.fakeToday && !SHEET ? '（練習で変えた日付）' : '');
+  showSync();
   renderList();
   renderDetail();
 }
@@ -870,7 +945,8 @@ function handOver(p0, c0) {
       save(); HOST.handed(p.id); selected = c.id; $('q').value = ''; render();
       const more = HOST.pending().length;
       const head = `${esc(c.name)} 様に<br><b>${fullName(t)}</b>を${p.qty > 1 ? `<b>${p.qty}枚</b>` : ''}お渡ししました`;
-      const body = `有効期限は ${jp(ex)} までです。<br>本番では、ここで受け取り用のQRコードが出ます。お客様のスマホで読んでもらうと、LINEに回数券が入ります。`;
+      const body = SHEET ? `有効期限は ${jp(ex)} までです。<br>お客様のLINEで見られるようになるまでは、紙の回数券も一緒にお渡しください。`
+        : `有効期限は ${jp(ex)} までです。<br>本番では、ここで受け取り用のQRコードが出ます。お客様のスマホで読んでもらうと、LINEに回数券が入ります。`;
       if (SERVER) claimBox(claim, head.replace('お渡ししました', 'お渡しします'), `有効期限は ${jp(ex)} までです。`);
       else doneBox(head, body, ART[t.key] ? `<div class="done-art">${artOmote(db.tickets[db.tickets.length - 1])}</div>` : '', more ? handOver : null, more ? `次の回数券へ（あと${more}件）` : '閉じる');
     };
@@ -905,7 +981,10 @@ function handOver(p0, c0) {
   box.querySelector('#later').onclick = () => { closeBox(); render(); };
   list();
 }
-window.kaisukenHook = { handOver, refresh() { if (!SERVER) db = load(); render(); } };
+window.kaisukenHook = { handOver, async refresh() {
+  if (SHEET) { render(); if ($('veil').hidden && await pullSheet()) render(); return; }
+  if (!SERVER) db = load(); render();
+} };
 
 // ===== お客様の画面（本番ではお客様のLINEの中に出る） =====
 // 有効期限の札。お客様にいちばんはっきり見てほしいので、赤い枠で大きく出す
@@ -1038,7 +1117,16 @@ document.addEventListener('click', e => {
 });
 $('q').addEventListener('input', renderList);
 (async () => {
-  try {
+  if (SHEET) { // 本番：まずiPadの写しを出し、スプレッドシートから新しい記録を取ってくる
+    $('practice').hidden = true; document.querySelector('header h1').hidden = true; $('setbtn').hidden = true;
+    render();
+    if (await pullSheet()) render();
+    push();
+    setInterval(async () => { if ($('veil').hidden && !syncing && await pullSheet()) render(); }, 120000);
+    window.addEventListener('online', push);
+    return;
+  }
+  if (!HOST) try {
     const info = await (await fetch('/api/info')).json();
     const j = await (await fetch('/api/db')).json();
     SERVER = true; LAN = `${info.ip}:${info.port}`; ver = j.ver; db = j.db;
