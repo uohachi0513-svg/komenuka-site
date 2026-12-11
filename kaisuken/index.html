@@ -88,6 +88,10 @@
   .types button b { display: block; font-size: 20px; }
   .types button.on { border-color: var(--main); background: #fff; box-shadow: 0 0 0 2px var(--main) inset; }
   .lbl { display: block; font-weight: 700; margin: 14px 0 6px; }
+  .pdl { max-height: 46vh; overflow: auto; margin: 10px 0; }
+  .pdr { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+  .pdr span { width: 64px; font-weight: 700; }
+  .pdr .field { flex: 1; margin: 0; }
   .two { display: flex; gap: 10px; margin-top: 18px; }
   .two > * { flex: 1; }
   .big { border: 0; border-radius: 14px; background: var(--green); color: #fff; font-size: 20px; font-weight: 700; padding: 16px; width: 100%; }
@@ -359,7 +363,7 @@ function viewOf(t) {
   const c = db.customers.find(x => x.id === t.cid), ty = typeOf(t);
   const st = { ok: '使える', used: '使い終わり', expired: '期限切れ', void: '取り消し' }[state(t)];
   return [c ? c.name : '', ty ? fullName(ty) : t.type, t.bought, t.expires || '', String(t.start), String(remain(t)),
-    usesOf(t).map(u => u.date.slice(5).replace('-', '/')).join(' '), codeOf(t), st + (t.source === 'paper' ? '（紙から）' : ''), t.sale || ''];
+    [...(t.paperDates || []).map(d => '紙' + d.slice(5).replace('-', '/')), ...usesOf(t).map(u => u.date.slice(5).replace('-', '/'))].join(' '), codeOf(t), st + (t.source === 'paper' ? '（紙から）' : ''), t.sale || ''];
 }
 async function push() {
   if (!SHEET) return;
@@ -539,8 +543,11 @@ function histRows(t, forShop) {
     const lastLive = forShop && !u.voided && u === lastRecorded(t);
     rows.push(`<div class="hrow${u.voided ? ' void' : ''}"><span>${jp(u.date)} ${u.rec ? `<small>（${jp(u.rec)} ${u.time}にあとから記録）</small>` : u.time}</span>${u.voided ? '<small>取り消し</small>' : (lastLive ? `<button class="mini red" data-act="undo" data-id="${t.id}">取り消す</button>` : '')}</div>`);
   });
+  const usedPaper = typeOf(t).count - t.start, pd = t.paperDates || [];
   const first = t.source === 'paper'
     ? `${jp(t.moved)} 紙の券から移す（残り${t.start}回）<br><small>${jp(t.bought)} ご購入</small>`
+      + (usedPaper ? `<br><small>紙の券で押した日：${pd.length ? pd.map(d => `${parts(d).m}/${parts(d).d}`).join('・') : 'まだ入れていません'}${pd.length && pd.length < usedPaper ? `（${usedPaper}回のうち${pd.length}回）` : ''}</small>`
+        + (forShop && !t.voided ? `<br><button class="mini" data-act="paperDates" data-id="${t.id}">${pd.length ? '紙の券で押した日を直す' : '紙の券で押した日を入れる'}</button>` : '') : '')
     : `${jp(t.bought)} ご購入（${t.start}回）`;
   rows.push(`<div class="hrow"><span>${first}</span>${forShop && !usesOf(t).length ? `<button class="mini" data-act="voidTicket" data-id="${t.id}">${t.source === 'paper' ? '移したのを取り消す' : '売ったのを取り消す'}</button>` : ''}</div>`);
   return rows.join('');
@@ -621,8 +628,10 @@ function artUra(t, name, animateLast) { // animateLast：最後の何個をポ�
   const before = ty.count - t.start; // 紙の券で使った回数
   const us = usesOf(t);
   let html = '';
+  const pd = t.paperDates || []; // 紙の券で押した日（入れた分だけ。古い日から順に、左上から）
   for (let i = 0; i < before && i < cells.length; i++)
-    html += `<span class="ov paper" style="${pos(cells[i][0], cells[i][1], W, H)}">紙の券で使用</span>`;
+    html += pd[i] ? `<span class="ov st" style="${pos(cells[i][0], cells[i][1], W, H)};--r:${tilt(i)}deg;width:${sz}cqw;height:${sz}cqw">${stampSVG(pd[i])}</span>`
+      : `<span class="ov paper" style="${pos(cells[i][0], cells[i][1], W, H)}">紙の券で使用</span>`;
   us.forEach((u, k) => {
     const i = before + k; if (i >= cells.length) return;
     // 新しく押したスタンプ（記録した時刻がいちばん新しいもの）を、ポンと押す動きにする
@@ -631,9 +640,29 @@ function artUra(t, name, animateLast) { // animateLast：最後の何個をポ�
     const delay = isNew ? `;animation-delay:${(.35 + ((+animateLast || 0) - 1 - back) * .6).toFixed(2)}s` : '';
     html += `<span class="ov st${isNew ? ' new' : ''}" style="${pos(cells[i][0], cells[i][1], W, H)};--r:${tilt(i)}deg${delay};width:${sz}cqw;height:${sz}cqw">${stampSVG(u.date)}</span>`;
   });
-  if (name) html += `<span class="ov pen nm2" style="${pos(a.name[0], a.name[1], W, H)}">${esc(name)}</span>`;
+  if (name) html += `<span class="ov pen nm2" style="${pos(a.name[0], a.name[1], W, H)}">${esc(name)} 様</span>`;
   if (a.dateOn === 'ura') html += penDates(t, a, W, H);
   return `<div class="art"><img src="${a.ura}" alt="${fullName(ty)}（裏）">${html}</div>`;
+}
+
+// 紙の券で押した日を入れる（紙から移したとき・あとからでも）。入れた日は古い順に並べ、裏の絵の左上から押す
+function paperDatesBox(t, after) {
+  const c = db.customers.find(x => x.id === t.cid), used = typeOf(t).count - t.start, pd = t.paperDates || [];
+  const max = t.moved || today();
+  const box = openBox(`<h2>紙の券で押した日を入れる</h2>
+    <p class="note">${esc(c ? c.name : '')} 様の${fullName(typeOf(t))}。紙の券で使った ${used}回 の、ハンコの日付を入れます。紙の券を見ながら入れてください。分からない日は空けておくと「紙の券で使用」になります。順番はばらばらでも、古い日から左上に並べます。</p>
+    <div class="pdl">${Array.from({ length: used }, (_, i) => `<label class="pdr"><span>${i + 1}回目</span><input class="field" type="date" data-i="${i}" value="${pd[i] || ''}" min="${t.bought}" max="${max}"></label>`).join('')}</div>
+    <p class="err" id="er"></p>
+    <div class="two"><button class="gray" id="no">${after ? 'あとで入れる' : 'やめる'}</button><button class="big brown" id="ok">保存する</button></div>`);
+  box.querySelector('#no').onclick = () => { closeBox(); if (after) after(); };
+  box.querySelector('#ok').onclick = () => {
+    const vs = [...box.querySelectorAll('.pdl input')].map(e => e.value).filter(Boolean);
+    const bad = vs.find(v => v < t.bought || v > max);
+    if (bad) { box.querySelector('#er').textContent = `${jp(bad)} は、ご購入日（${jp(t.bought)}）から移した日（${jp(max)}）のあいだに入っていません`; return; }
+    t.paperDates = vs.sort();
+    if (!t.paperDates.length) delete t.paperDates;
+    save(); render(); closeBox(); if (after) after();
+  };
 }
 
 // ===== 小さい窓 =====
@@ -728,9 +757,11 @@ const acts = {
 
   lineLink() { lineLinkBox(db.customers.find(x => x.id === selected)); },
 
+  paperDates(el) { paperDatesBox(db.tickets.find(x => x.id === el.dataset.id)); },
+
   paper() {
     const c = db.customers.find(x => x.id === selected);
-    let pick = null, left = 1;
+    let pick = null, left = null; // 残り回数は、入れるまで空のまま（入れ忘れて「1回」のまま移さないように）
     const box = openBox(`<h2>紙の回数券を移す</h2>
       <p class="note">紙の回数券をお持ちの方の、今の残り回数を入れます。紙の券はお預かりするか、移したしるしを付けてください。</p>
       <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b></button>`).join('')}</div>
@@ -738,33 +769,43 @@ const acts = {
       <input class="field" type="date" id="bd" value="">
       <p class="note" id="exp"></p>
       <label class="lbl">今の残り回数（今日使う分は、まだ引かない）</label>
-      <div class="stepper"><button id="mn">−</button><b id="lv">1回</b><button id="pl">＋</button></div>
+      <div class="stepper"><button id="mn">−</button><input class="field" id="lvi" type="number" inputmode="numeric" min="1" placeholder="回数" style="width:110px;text-align:center;font-size:24px;font-weight:700"><b>回</b><button id="pl">＋</button></div>
+      <p class="note" id="usedn"></p>
       <p class="err" id="er"></p>
       <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">移す</button></div>`);
     const t = () => TYPES.find(x => x.key === pick);
     const show = () => {
-      const bd = box.querySelector('#bd').value;
-      box.querySelector('#lv').textContent = left + '回';
+      const bd = box.querySelector('#bd').value, lvi = box.querySelector('#lvi');
+      if (document.activeElement !== lvi) lvi.value = left == null ? '' : left;
+      if (t()) lvi.max = t().count;
+      box.querySelector('#usedn').innerHTML = t() && left != null ? `紙の券で使った回数：<b>${t().count - left}回</b>（この分のマスには、紙の券で押した日のハンコか「紙の券で使用」が入ります）` : '';
       if (!t() || !bd) { box.querySelector('#exp').textContent = ''; return; }
       const ex = addMonths(bd, t().months);
       box.querySelector('#exp').textContent = `有効期限：${jp(ex)}まで` + (today() > ex ? '（もう期限が切れています）' : '');
     };
     box.querySelectorAll('.types button').forEach(b => b.onclick = () => {
       pick = b.dataset.k; box.querySelectorAll('.types button').forEach(x => x.classList.toggle('on', x === b));
-      left = Math.min(left, t().count); box.querySelector('#er').textContent = ''; show();
+      if (left != null) left = Math.min(left, t().count); box.querySelector('#er').textContent = ''; show();
     });
     box.querySelector('#bd').oninput = show;
-    box.querySelector('#mn').onclick = () => { left = Math.max(1, left - 1); show(); };
-    box.querySelector('#pl').onclick = () => { left = Math.min(t() ? t().count : 10, left + 1); show(); };
+    const mx = () => t() ? t().count : 20;
+    box.querySelector('#mn').onclick = () => { left = left == null ? mx() : Math.max(1, left - 1); show(); };
+    box.querySelector('#pl').onclick = () => { left = left == null ? 1 : Math.min(mx(), left + 1); show(); };
+    box.querySelector('#lvi').oninput = e => { const v = parseInt(e.target.value, 10); left = v >= 1 ? Math.min(v, mx()) : null; box.querySelector('#er').textContent = ''; show(); };
+    box.querySelector('#lvi').onblur = show;
     box.querySelector('#no').onclick = closeBox;
     box.querySelector('#ok').onclick = () => {
       const bd = box.querySelector('#bd').value;
       if (!t()) { box.querySelector('#er').textContent = '回数券の種類を選んでください'; return; }
       if (!bd) { box.querySelector('#er').textContent = '紙の券を買った日を入れてください'; return; }
       if (bd > today()) { box.querySelector('#er').textContent = '買った日が、今日より後になっています'; return; }
-      db.tickets.push({ id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), code: newCode(), voided: false, uses: [] });
+      if (left == null) { box.querySelector('#er').textContent = '今の残り回数を入れてください'; return; }
+      const nt = { id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), code: newCode(), voided: false, uses: [] };
+      db.tickets.push(nt);
       save(); render(); closeBox();
-      if (SHEET && !lineLinked[c.id]) lineLinkBox(c); // 紙から移したら、そのままお客様のLINEにも入れる
+      const toLine = SHEET && !lineLinked[c.id] ? () => lineLinkBox(c) : null; // 紙から移したら、そのままお客様のLINEにも入れる
+      if (t().count > left) paperDatesBox(nt, toLine); // 紙の券で使った分があれば、押した日を入れる（あとでもよい）
+      else if (toLine) toLine();
     };
   },
 
@@ -1051,7 +1092,7 @@ function phoneHTML(cid, tid, anim = {}) {
     ${ART[t.type] ? `<div class="arts">${artOmote(t)}${artUra(t, c.name, anim[t.id] || false)}</div>` : ''}
     <div class="uhead">ご利用の記録</div>
     ${rows || '<p class="note">まだご利用はありません。</p>'}${t.source === 'paper'
-      ? `<div class="prow first"><span>${jp(t.moved)} 紙の券から移しました</span><span>残り${t.start}回</span></div><div class="prow first"><span>${jp(t.bought)} ご購入</span><span></span></div>`
+      ? `<div class="prow first"><span>${jp(t.moved)} 紙の券から移しました</span><span>残り${t.start}回</span></div>${(t.paperDates || []).slice().reverse().map(d => `<div class="prow first"><span>${jp(d)} ご利用（紙の券）</span><span></span></div>`).join('')}<div class="prow first"><span>${jp(t.bought)} ご購入</span><span></span></div>`
       : `<div class="prow first"><span>${jp(t.bought)} ご購入</span><span>${t.start}回</span></div>`}`;
 }
 // 回数券をまだお持ちでない方に出す画面（回数券のご案内）
