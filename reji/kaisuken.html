@@ -27,6 +27,8 @@
   .screen { height: 100dvh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .sync { font-size: 13px; color: #7a8a6a; }
+  .act.line { background: #06c755; color: #fff; border-color: #06c755; }
+  .psep { border: 0; border-top: 2px dashed #e5dccb; margin: 26px 0; }
   .sync.warn { color: #b3261e; font-weight: 700; }
   .practice { background: #f3c95b; text-align: center; font-weight: 700; padding: 6px 10px; font-size: 15px; }
   header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
@@ -306,6 +308,12 @@ const HOST = (() => { try { return new URLSearchParams(location.search).has('emb
 const SHEET = !!(HOST && HOST.live);
 const KEY = SHEET ? 'den-kaisuken-v1' : 'den-kaisuken-renshu-v1';
 const KEY_SYNC = 'den-kaisuken-synced-v1'; // スプレッドシートに届いたことを確かめた記録の中身（IDごと）
+// LINEの中の回数券の画面（お客様のスマホ）。/kaisuken/ で開いたとき
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxq16g_6ER5xfJ8q-DY4gnzTwwfIzzGSE9FZnJhlcMYJIMELES7IR8D9EEKQMFgYGCd/exec'; // レジと同じ受付
+const LIFF = { prod: '2013116535-iXR0wq7g', dev: '2013116533-6qecEBy2' }; // LINEミニアプリ「米ぬか酵素浴 田 回数券」
+const LINE_MODE = !HOST && (new URLSearchParams(location.search).has('line') || /^\/kaisuken(\/|$)/.test(location.pathname));
+const linkURL = token => `https://miniapp.line.me/${LIFF.prod}?c=${token}`;
+let lineLinked = {}; // お客様ID → LINEでつながっている人数
 const useName = ty => `${ty.menu || '酵素浴'} 回数券を使う`;
 
 // ===== 記録（このiPadの中だけ） =====
@@ -384,6 +392,7 @@ async function pullSheet() {
     });
     merge(db.customers, res.customers || []);
     merge(db.tickets, res.tickets || []);
+    lineLinked = res.linked || {};
     db.fakeToday = '';
     localStorage.setItem(KEY, JSON.stringify(db));
     localStorage.setItem(KEY_SYNC, JSON.stringify(synced));
@@ -556,6 +565,7 @@ function renderDetail() {
       <button class="act fill" data-act="sell">回数券を売る</button>
       <button class="act" data-act="paper">紙の回数券を移す</button>
       <button class="act" data-act="phone">お客様の画面を見る</button>
+      ${SHEET ? `<button class="act${lineLinked[c.id] ? '' : ' line'}" data-act="lineLink">${lineLinked[c.id] ? `LINE：つながっています${lineLinked[c.id] > 1 ? `（${lineLinked[c.id]}人）` : ''}` : 'LINEで見られるようにする'}</button>` : ''}
     </div>
     ${live.length ? `<div class="cards">${live.map(card).join('')}</div>` : '<p class="empty">使える回数券はありません。</p>'}
     ${old.length ? `<p class="done-h">使い終わった券・期限切れの券</p><div class="cards">${old.map(card).join('')}</div>` : ''}
@@ -706,6 +716,8 @@ const acts = {
     };
   },
 
+  lineLink() { lineLinkBox(db.customers.find(x => x.id === selected)); },
+
   paper() {
     const c = db.customers.find(x => x.id === selected);
     let pick = null, left = 1;
@@ -742,6 +754,7 @@ const acts = {
       if (bd > today()) { box.querySelector('#er').textContent = '買った日が、今日より後になっています'; return; }
       db.tickets.push({ id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), code: newCode(), voided: false, uses: [] });
       save(); render(); closeBox();
+      if (SHEET && !lineLinked[c.id]) lineLinkBox(c); // 紙から移したら、そのままお客様のLINEにも入れる
     };
   },
 
@@ -945,9 +958,11 @@ function handOver(p0, c0) {
       save(); HOST.handed(p.id); selected = c.id; $('q').value = ''; render();
       const more = HOST.pending().length;
       const head = `${esc(c.name)} 様に<br><b>${fullName(t)}</b>を${p.qty > 1 ? `<b>${p.qty}枚</b>` : ''}お渡ししました`;
-      const body = SHEET ? `有効期限は ${jp(ex)} までです。<br>お客様のLINEで見られるようになるまでは、紙の回数券も一緒にお渡しください。`
+      const body = SHEET ? `有効期限は ${jp(ex)} までです。`
         : `有効期限は ${jp(ex)} までです。<br>本番では、ここで受け取り用のQRコードが出ます。お客様のスマホで読んでもらうと、LINEに回数券が入ります。`;
-      if (SERVER) claimBox(claim, head.replace('お渡ししました', 'お渡しします'), `有効期限は ${jp(ex)} までです。`);
+      if (SHEET) doneBox(head, body, ART[t.key] ? `<div class="done-art">${artOmote(db.tickets[db.tickets.length - 1])}</div>` : '',
+        () => lineLinkBox(c, more ? handOver : null), 'つぎへ：お客様のLINEに入れる');
+      else if (SERVER) claimBox(claim, head.replace('お渡ししました', 'お渡しします'), `有効期限は ${jp(ex)} までです。`);
       else doneBox(head, body, ART[t.key] ? `<div class="done-art">${artOmote(db.tickets[db.tickets.length - 1])}</div>` : '', more ? handOver : null, more ? `次の回数券へ（あと${more}件）` : '閉じる');
     };
     const had = t.once && db.tickets.some(x => x.cid === c.id && x.type === t.key && !x.voided);
@@ -1047,6 +1062,88 @@ function phoneBox(tid) {
   bindPhone(box, phoneBox);
 }
 
+// ===== 本番：お客様のLINEに回数券を入れるQRコード（お店のiPadに出して、お客様のスマホのカメラで読む） =====
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitSynced() { push(); for (let i = 0; i < 40 && (syncing || dirty().length); i++) await sleep(500); return !dirty().length; }
+async function lineLinkBox(c, after) {
+  const done = () => { closeBox(); render(); if (after) after(); };
+  const box = openBox(`<div style="text-align:center"><p style="font-size:20px;margin:6px 0">QRコードを用意しています…</p></div>`);
+  let res = null;
+  try { if (await waitSynced()) res = await HOST.remote({ type: 'k_link', cid: c.id }); } catch (e) {}
+  if (!box.isConnected) return;
+  if (!res || !res.ok) {
+    box.innerHTML = `<h2>QRコードを出せませんでした</h2><p class="note">電波を確かめてから、お客様の画面の「LINEで見られるようにする」で、もう一度出してください。</p><button class="big" id="ok">閉じる</button>`;
+    box.querySelector('#ok').onclick = done; return;
+  }
+  box.innerHTML = `<div style="text-align:center"><p style="font-size:20px;line-height:1.6;margin:0 0 6px"><b>${esc(c.name)} 様</b>のLINEに、回数券を入れます</p>
+    <div class="claimqr">${qrSVG(linkURL(res.token))}</div>
+    <p style="font-size:17px;font-weight:700;margin:8px 0 2px">お客様のスマホのカメラで、このQRコードを読んでもらってください</p>
+    <p class="note" id="clst">LINEが開いて、お客様のLINEに回数券が入ります。ご家族も同じ券を見るときは、もう一度出してください。</p>
+    <div class="two"><button class="gray" id="no">あとで</button><button class="big" id="ok">閉じる</button></div></div>`;
+  box.querySelector('#no').onclick = done; box.querySelector('#ok').onclick = done;
+  for (let i = 0; i < 100 && box.isConnected; i++) { // 5分ほど、読んだかどうかを見る
+    await sleep(3000);
+    if (!box.isConnected) return;
+    try {
+      const st = await HOST.remote({ type: 'k_link_status', token: res.token });
+      if (st && st.used) {
+        lineLinked[c.id] = (lineLinked[c.id] || 0) + 1;
+        box.querySelector('#clst').innerHTML = '<b style="color:var(--green);font-size:19px">お客様のLINEに入りました ✓</b>';
+        return;
+      }
+    } catch (e) {}
+  }
+}
+
+// ===== お客様のスマホ：LINEの中の回数券の画面 =====
+function loadScript(src) { return new Promise((ok, ng) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); }); }
+async function startLine() {
+  document.querySelector('.screen').hidden = true; $('ppage').hidden = false;
+  document.title = '回数券｜米ぬか酵素浴 田';
+  const msg = t => { $('ppage').innerHTML = `<div class="pbar"><b>米ぬか酵素浴 田</b></div><div class="pbody"><p style="font-size:16px;line-height:1.9">${t}</p></div>`; };
+  msg('読みこんでいます…');
+  const q0 = new URLSearchParams(location.search);
+  // このパソコンの中で試すときだけ（本物のLINEは使わない）
+  const test = q0.get('line') === 'test' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  try {
+    if (test) window.liff = { init: async () => {}, isLoggedIn: () => true, getIDToken: () => 'test.' + (q0.get('u') || 'Utest') + '.x', login() {} };
+    else await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+    if (q0.has('dev')) sessionStorage.setItem('kai-dev', '1');
+    await liff.init({ liffId: sessionStorage.getItem('kai-dev') ? LIFF.dev : LIFF.prod });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  } catch (e) { return msg('LINEにつながりませんでした。LINEのアプリの中で、もう一度開いてください。'); }
+  const claim = new URLSearchParams(location.search).get('c');
+  let first = true, note = '';
+  const load = async () => {
+    const idToken = liff.getIDToken();
+    if (!idToken) throw new Error('line');
+    const body = claim && first ? { type: 'm_claim', token: claim, idToken } : { type: 'm_mine', idToken };
+    const r = await (await fetch(test ? '/exec' : GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json();
+    if (claim && first) {
+      first = false;
+      if (r.ok && r.claimed) note = '回数券がLINEに入りました';
+      else if (!r.ok && r.error !== 'line') { note = { expired: 'このQRコードは期限が切れています。お店で新しいQRコードを出してもらってください。', used: 'このQRコードは、もう使われています。お店で新しいQRコードを出してもらってください。' }[r.error] || 'このQRコードの回数券が見つかりませんでした。お店にお声がけください。'; return load(); }
+    }
+    if (!r.ok) throw new Error(r.error || 'error');
+    db = { customers: r.customers || [], tickets: r.tickets || [], fakeToday: '' };
+  };
+  try { await load(); }
+  catch (e) { return msg(e.message === 'line' ? 'LINEの確認ができませんでした。いったん閉じて、もう一度開いてください。' : 'お店の記録につながりませんでした。電波を確かめて、もう一度開いてください。'); }
+  renderLine(note);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    try { await load(); renderLine(); } catch (e) {}
+  });
+}
+function renderLine(note) {
+  const t = pOpen && db.tickets.find(x => x.id === pOpen);
+  if (!t) pOpen = null;
+  const body = !db.customers.length ? phoneWelcome()
+    : t ? phoneHTML(t.cid, t.id) : db.customers.map(c => phoneHTML(c.id)).join('<hr class="psep">');
+  $('ppage').innerHTML = `<div class="pbar"><b>米ぬか酵素浴 田</b></div>${note ? `<div class="ptry" style="background:#e7f8ee;color:#05612e;font-size:15px;padding:10px">${note}</div>` : ''}<div class="pbody">${body}</div>`;
+  bindPhone($('ppage'), id => { pOpen = id; renderLine(); $('ppage').scrollTop = 0; window.scrollTo(0, 0); });
+}
+
 // ===== お試し版：受け取り用のQRコード（お店のパソコンに出して、お客様のスマホで読む） =====
 function claimBox(token, head, body = '') {
   const box = openBox(`<div style="text-align:center"><p style="font-size:20px;line-height:1.6;margin:0 0 6px">${head}</p>
@@ -1117,6 +1214,7 @@ document.addEventListener('click', e => {
 });
 $('q').addEventListener('input', renderList);
 (async () => {
+  if (LINE_MODE) return startLine();
   if (SHEET) { // 本番：まずiPadの写しを出し、スプレッドシートから新しい記録を取ってくる
     $('practice').hidden = true; document.querySelector('header h1').hidden = true; $('setbtn').hidden = true;
     render();

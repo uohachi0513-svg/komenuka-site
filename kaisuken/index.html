@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="回数券 練習">
+<title>回数券（練習用）｜米ぬか酵素浴 田</title>
+<style>
+  :root {
+    --bg: #f6f1e7; --card: #fffdf8; --ink: #3a2e22; --sub: #7a6a58; --line: #e0d5c2;
+    --main: #6b4a2b; --green: #3f7a4f; --red: #b3372e; --soft: #efe6d5; --warn: #fbefd2; --warnink: #7a5410;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink);
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", sans-serif;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; font-variant-numeric: tabular-nums;
+  }
+  button, input, select { font: inherit; color: inherit; touch-action: manipulation; }
+  button { cursor: pointer; }
+
+  .screen { height: 100dvh; display: flex; flex-direction: column;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .sync { font-size: 13px; color: #7a8a6a; }
+  .act.line { background: #06c755; color: #fff; border-color: #06c755; }
+  .psep { border: 0; border-top: 2px dashed #e5dccb; margin: 26px 0; }
+  .sync.warn { color: #b3261e; font-weight: 700; }
+  .practice { background: #f3c95b; text-align: center; font-weight: 700; padding: 6px 10px; font-size: 15px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); background: var(--card); flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
+  .today { font-size: 15px; color: var(--sub); margin-right: auto; white-space: nowrap; }
+  .hbtn { border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 10px 14px; font-weight: 700; font-size: 16px; white-space: nowrap; }
+
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: 300px 1fr; }
+  .left { border-right: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; min-height: 0; }
+  .search { padding: 12px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .field { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 11px; font-size: 17px; width: 100%; min-width: 0; }
+  .list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .who { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: none; padding: 12px 14px; }
+  .who b { font-size: 18px; }
+  .who small { display: block; color: var(--sub); font-size: 14px; margin-top: 3px; }
+  .who.on { background: var(--soft); box-shadow: inset 5px 0 0 var(--main); }
+  .who.soon small { color: var(--warnink); }
+  .addwho { border: 2px dashed var(--main); background: var(--card); color: var(--main); border-radius: 12px; padding: 11px; font-size: 17px; font-weight: 700; }
+
+  .right { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 18px 40px; min-height: 0; }
+  .empty { color: var(--sub); text-align: center; margin-top: 80px; line-height: 1.9; font-size: 17px; }
+  .phead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .phead h2 { margin: 0 auto 0 0; font-size: 24px; }
+  .act { border: 2px solid var(--main); background: var(--card); color: var(--main); border-radius: 12px; padding: 11px 13px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .act.fill { background: var(--main); color: #fff; }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .tk { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .tk .nm { font-size: 19px; font-weight: 700; }
+  .tk .nm small { font-weight: 400; color: var(--sub); font-size: 14px; margin-left: 6px; }
+  .tk .left2 { font-size: 18px; }
+  .tk .left2 b { font-size: 46px; line-height: 1.1; }
+  .tk .exp { font-size: 16px; }
+  .tag { display: inline-block; border-radius: 8px; padding: 4px 10px; font-size: 14px; font-weight: 700; }
+  .tag.warn { background: var(--warn); color: var(--warnink); }
+  .tag.red { background: #fbe3e0; color: var(--red); }
+  .tag.gray { background: var(--soft); color: var(--sub); }
+  .use { border: 0; border-radius: 14px; background: var(--green); color: #fff; font-size: 22px; font-weight: 700; padding: 16px; margin-top: 4px; }
+  .use:active { background: #326340; }
+  .stop { border-radius: 14px; background: var(--soft); color: var(--sub); text-align: center; padding: 14px; font-weight: 700; }
+  .hist { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; font-size: 15px; }
+  .hrow { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; }
+  .hrow.void span { text-decoration: line-through; color: var(--sub); }
+  .mini { border: 1px solid var(--line); background: var(--card); border-radius: 9px; padding: 7px 11px; font-size: 14px; white-space: nowrap; }
+  .mini.red { color: var(--red); border-color: var(--red); }
+  .done-h { margin: 26px 0 10px; font-size: 17px; color: var(--sub); }
+  .tk.old { opacity: .75; }
+
+  .veil { position: fixed; inset: 0; background: rgba(40,28,16,.5); display: flex; align-items: center; justify-content: center; padding: 14px; z-index: 10; }
+  #boxwrap { width: 100%; display: flex; justify-content: center; }
+  .box { background: var(--card); border-radius: 20px; width: 100%; max-width: 480px; max-height: 94dvh; overflow-y: auto; padding: 20px; }
+  .box h2 { margin: 0 0 12px; font-size: 21px; }
+  .box.artbox { max-width: 600px; }
+  .note { color: var(--sub); font-size: 15px; line-height: 1.7; margin: 4px 0 12px; }
+  .types { display: grid; gap: 10px; }
+  .types button { border: 2px solid var(--line); background: var(--soft); border-radius: 14px; padding: 14px; text-align: left; font-size: 18px; }
+  .types button b { display: block; font-size: 20px; }
+  .types button.on { border-color: var(--main); background: #fff; box-shadow: 0 0 0 2px var(--main) inset; }
+  .lbl { display: block; font-weight: 700; margin: 14px 0 6px; }
+  .two { display: flex; gap: 10px; margin-top: 18px; }
+  .two > * { flex: 1; }
+  .big { border: 0; border-radius: 14px; background: var(--green); color: #fff; font-size: 20px; font-weight: 700; padding: 16px; width: 100%; }
+  .big.brown { background: var(--main); }
+  .gray { border: 1px solid var(--line); background: var(--soft); border-radius: 14px; font-size: 18px; font-weight: 700; padding: 15px; width: 100%; }
+  .err { color: var(--red); font-weight: 700; min-height: 1.5em; margin: 8px 0 0; }
+  .confirm { background: var(--soft); border-radius: 14px; padding: 14px 16px; font-size: 18px; line-height: 1.8; }
+  .confirm .arrow { font-size: 30px; font-weight: 700; }
+  .dup { background: #fdecea; border: 2px solid var(--red); border-radius: 12px; padding: 12px 14px; color: #7a1d16; font-size: 15px; line-height: 1.6; margin-bottom: 4px; }
+  .dup b { font-size: 17px; }
+  .agree { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-weight: 700; font-size: 16px; color: #2d241a; }
+  .agree input { width: 24px; height: 24px; }
+  .dayrow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 17px; }
+  button:disabled { opacity: .45; }
+  .todayok { display: inline-block; margin-left: 6px; background: var(--green); color: #fff; font-size: 12px; border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
+  .usedtoday { color: var(--green); font-weight: 700; font-size: 14px; margin: 4px 0; }
+  .chk { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 10px 2px; }
+  .chk small { color: var(--sub); }
+  .chk.ok { background: #f1f7f0; }
+  .chkok { color: var(--green); font-weight: 700; text-align: right; white-space: nowrap; }
+  .ppl { display: flex; gap: 10px; }
+  .ppl button { flex: 1; border: 2px solid var(--line); background: var(--soft); border-radius: 14px; padding: 14px 6px; font-size: 22px; font-weight: 700; }
+  .ppl button.on { border-color: var(--green); background: #fff; color: var(--green); box-shadow: 0 0 0 2px var(--green) inset; }
+  .stepper { display: flex; align-items: center; gap: 12px; }
+  .stepper button { width: 56px; height: 52px; border-radius: 12px; border: 1px solid var(--line); background: var(--soft); font-size: 26px; font-weight: 700; }
+  .stepper b { font-size: 30px; min-width: 70px; text-align: center; }
+  .logrow { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--line); padding: 10px 2px; }
+  .logrow.void span { text-decoration: line-through; color: var(--sub); }
+
+  /* お客様の画面（スマホの大きさで見せる） */
+  .phone { width: 100%; max-width: 380px; height: min(760px, 92dvh); background: #fff; border-radius: 30px; border: 10px solid #2c241b; display: flex; flex-direction: column; overflow: hidden; }
+  .pbar { background: #f4f4f4; border-bottom: 1px solid #ddd; padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .pbar b { margin-right: auto; }
+  .pbody { flex: 1; overflow-y: auto; padding: 16px; color: #2d241a; }
+  .pbody .shop { color: #7a6a58; font-size: 14px; margin: 0; }
+  .pbody h3 { margin: 0 0 14px; font-size: 21px; }
+  .pc { width: 100%; text-align: left; border: 1px solid #d8ccb8; border-radius: 14px; background: #fffdf8; padding: 14px; margin-bottom: 12px; display: block; }
+  .pc .nm { font-weight: 700; font-size: 17px; }
+  .pc .n { font-size: 16px; margin: 2px 0; }
+  .pc .n b { font-size: 44px; line-height: 1.15; }
+  .pc .d { font-size: 15px; }
+  .pc.old { background: #f3efe8; color: #8a7d6c; }
+  .nth { display: inline-block; margin-left: 8px; background: #6b4a2b; color: #fff; font-size: 13px; font-weight: 700; border-radius: 6px; padding: 1px 8px; vertical-align: 2px; }
+  /* 有効期限の札：お客様にいちばん見てほしいところ */
+  .expbox { border: 2.5px solid #b8342a; border-radius: 12px; background: #fff; padding: 8px 6px 10px; margin: 10px 0; text-align: center; color: #2d241a; }
+  .expbox .l { display: inline-block; background: #b8342a; color: #fff; font-size: 14px; font-weight: 700; border-radius: 6px; padding: 2px 12px; letter-spacing: .1em; }
+  .expbox .v { display: block; white-space: nowrap; font-size: 24px; font-weight: 800; color: #b8342a; margin-top: 4px; line-height: 1.3; }
+  .expbox .v small { font-size: 16px; color: #2d241a; font-weight: 700; margin-left: 2px; }
+  .expbox .s { font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .expbox .s.warn { color: #b8342a; }
+  .expbox.over { border-color: #9a8f80; }
+  .expbox.over .l { background: #9a8f80; }
+  .expbox.over .v { color: #6e6457; text-decoration: line-through; }
+  .pc .row2 .expbox { margin: 6px 0 0; }
+  .pqr { border: 1px dashed #c9bba5; border-radius: 14px; padding: 16px; text-align: center; color: #7a6a58; font-size: 14px; line-height: 1.7; margin: 12px 0 16px; }
+  .pqr .qr { width: 150px; height: 150px; display: block; margin: 0 auto 8px; shape-rendering: crispEdges; }
+  .prow { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee6d8; font-size: 15px; }
+  .prow.first { color: #7a6a58; }
+  .uhead { font-weight: 800; font-size: 19px; margin: 18px 0 6px; padding-left: 10px; border-left: 5px solid #c42f25; }
+  .urow { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 10px; border-bottom: 1px solid #eee6d8; }
+  .urow .ud { font-size: 21px; font-weight: 800; color: #2d241a; white-space: nowrap; line-height: 1.2; }
+  .urow .ud small { display: block; font-size: 13px; font-weight: 700; color: #7a6a58; }
+  .urow .un { text-align: right; font-size: 15px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+  .urow .un small { font-weight: 400; color: #7a6a58; font-size: 14px; }
+  .urow.last { background: #fff4f2; border-radius: 10px; }
+  .urow.last .ud { color: #c42f25; }
+  .lastuse { display: block; font-size: 15px; font-weight: 700; color: #c42f25; margin-top: 2px; }
+  .pback { border: 0; background: none; color: #6b4a2b; font-weight: 700; font-size: 16px; padding: 4px 0 12px; }
+
+  /* 回数券の絵（紙の券と同じ見た目） */
+  .art { position: relative; container-type: inline-size; width: 100%; line-height: 1; }
+  .art img { display: block; width: 100%; height: auto; border-radius: 3cqw; }
+  .art .ov { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  .art .pen.exp { color: #c0281f; font-size: 3.5cqw; }
+  .art .pen { color: #233a8a; font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", sans-serif; font-weight: 700; font-size: 3.1cqw; }
+  .art .nm2 { font-size: 3.4cqw; }
+  .art .st { width: 10.2cqw; height: 10.2cqw; transform: translate(-50%, -50%) rotate(var(--r, 0deg)); mix-blend-mode: multiply; opacity: .9; }
+  .art .st.seal { width: 12.5cqw; height: 12.5cqw; }
+  .art .st svg { width: 100%; height: 100%; display: block; }
+  .art .st.new { animation: stampIn .55s cubic-bezier(.2,.9,.3,1.25) both; animation-delay: .35s; }
+  .art .paper { color: #8a7d6c; font-size: 2.4cqw; font-weight: 700; }
+  @keyframes stampIn {
+    0% { transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(2.2); opacity: 0; }
+    55% { transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(.9); opacity: .95; }
+    100% { transform: translate(-50%, -50%) rotate(var(--r, 0deg)) scale(1); opacity: .9; }
+  }
+  .arts { display: grid; gap: 10px; margin: 4px 0 12px; }
+  .done-art { max-width: 520px; margin: 0 auto 12px; }
+
+  /* お試し版：お客様のスマホのページ（本番ではLINEの中に出る） */
+  .ppage { position: fixed; inset: 0; background: #fff; display: flex; flex-direction: column; z-index: 5; }
+  .ppage .pbar { padding: 12px 14px; font-size: 16px; background: #06c755; color: #fff; border: 0; }
+  .ppage .pbody { padding: 16px 14px 40px; }
+  .ppage .ptry { background: #fff6d6; color: #6b5200; font-size: 13px; padding: 6px 12px; text-align: center; }
+  .pqr .qr { width: 200px; height: 200px; }
+  .pqr .code { font-size: 15px; margin-top: 4px; }
+  .pqr .bigcode { font-size: 52px; font-weight: 800; letter-spacing: .18em; color: #2d241a; line-height: 1.15; margin: 2px 0 6px; padding-left: .18em; }
+  .pqr .code b { font-size: 22px; letter-spacing: .15em; }
+  .claimqr { text-align: center; }
+  .claimqr .qr { width: min(300px, 70vw); height: auto; aspect-ratio: 1; border: 1px solid var(--line); border-radius: 12px; }
+  .claimst { font-size: 14px; margin: 6px 0 2px; }
+  .claimst.wait { color: var(--red); font-weight: 700; }
+  .toast { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); background: #2d241a; color: #fff; padding: 12px 20px; border-radius: 14px; font-size: 17px; font-weight: 700; z-index: 30; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: 90vw; text-align: center; }
+  .codev { display: flex; justify-content: center; gap: 10px; margin: 6px 0 14px; }
+  .codev span { width: 58px; height: 64px; border: 2px solid var(--main); border-radius: 12px; background: #fff; font-size: 40px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+  .ckeys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .ckeys button { border: 1px solid var(--line); background: var(--soft); border-radius: 12px; font-size: 26px; font-weight: 700; padding: 10px; }
+  .ckeys button:active { background: var(--line); }
+  .scanv { width: 100%; max-height: 50vh; background: #111; border-radius: 12px; }
+  .hbtn.scan { background: var(--green); color: #fff; border-color: var(--green); }
+  /* レジの中に出すとき */
+  .pendbar { background: #fdecea; border-bottom: 2px solid var(--red); color: #7a1d16; padding: 10px 16px; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; }
+  .pendbar span { margin-right: auto; }
+  .pendbar button { border: 0; background: var(--red); color: #fff; border-radius: 10px; padding: 10px 18px; font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .picks { border: 1px solid var(--line); border-radius: 12px; max-height: 38dvh; overflow-y: auto; margin: 8px 0 10px; }
+  .picks .who:last-child { border-bottom: 0; }
+  .menu { border: 1px solid #d8ccb8; border-radius: 12px; padding: 10px 14px; margin: 8px 0; display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+  .menu b { white-space: nowrap; }
+  @media (max-width: 760px) {
+    main { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
+    .left { border-right: 0; border-bottom: 1px solid var(--line); }
+    .cards { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="practice" id="practice">練習用です。ここで入れた記録は、このiPadの中だけに残ります（本物の売上・LINEには届きません）</div>
+  <header>
+    <h1>回数券</h1>
+    <span class="today" id="today"></span>
+    <span class="sync" id="sync"></span>
+    <button class="hbtn scan" data-act="scan" id="scanbtn">受付番号で開く</button>
+    <button class="hbtn" data-act="check">今日の確認</button>
+    <button class="hbtn" data-act="log">今日使った券</button>
+    <button class="hbtn" data-act="settings" id="setbtn">練習の設定</button>
+  </header>
+  <div class="pendbar" id="pendbar" hidden></div>
+  <main>
+    <section class="left">
+      <div class="search">
+        <input class="field" id="q" type="search" placeholder="お名前でさがす" autocomplete="off">
+        <button class="addwho" data-act="addCustomer">＋ 新しいお客様</button>
+      </div>
+      <div class="list" id="list"></div>
+    </section>
+    <section class="right" id="detail"></section>
+  </main>
+</div>
+<div class="ppage" id="ppage" hidden></div>
+<div class="veil" id="veil" hidden><div id="boxwrap"></div></div>
+<div class="toast" id="toast" hidden></div>
+
+<script src="qr.js"></script>
+<script>
+'use strict';
+// ===== 回数券の種類（田の決まり。有効期限は「買った日と同じ日付の日まで」） =====
+const TYPES = [
+  { key: 'first', name: 'ファーストチケット', short: 'ファースト', count: 5, months: 5, price: 19800, once: true },
+  { key: 'k5', name: '5回券', short: '5回券', count: 5, months: 5, price: 22500 },
+  { key: 'k10', name: '10回券', short: '10回券', count: 10, months: 12, price: 40000 },
+  // マスターV3も、有効期限は買った日から（12/9 デンちゃん：先に買うだけの方も、買った日から期限が始まる）
+  { key: 'v3_3', menu: 'マスターV3', name: '3回券', short: 'V3 3回券', count: 3, months: 3, price: 4800 },
+  { key: 'v3_7', menu: 'マスターV3', name: '7回券', short: 'V3 7回券', count: 7, months: 6, price: 10990 },
+  { key: 'v3_10', menu: 'マスターV3', name: '10回券', short: 'V3 10回券', count: 10, months: 12, price: 15500 },
+];
+const fullName = ty => `${ty.menu || '酵素浴'} ${ty.name}`;
+const priceText = ty => ty.price ? yen(ty.price) : '値段は未定';
+const termText = ty => ty.months === 12 ? '1年' : ty.months + 'ヶ月';
+// 回数券の絵。座標は絵の左上からのピクセル（10回券：表 1126×672、裏 1126×670／5回券：表 1127×680、裏 1127×672／ファーストチケット：表 1115×688、裏 1115×684／マスターV3 3回券・7回券・10回券：表 1115×688、裏 1115×683）
+const ART = {
+  k10: {
+    omote: 'img/10kai_omote.webp', ura: 'img/10kai_ura.webp', w: 1126, hOmote: 672, hUra: 670,
+    date: { y: 864, m: 947, d: 1023, buyRow: 311, expRow: 368 },
+    seal: [960, 547],
+    cols: [43, 251, 459, 667, 873, 1081], rows: [127.5, 244.5, 360.5],
+    name: [302, 468],
+  },
+  first: { // ファーストチケット：日付とお名前は裏。店舗押印欄はない。年は4けたで書く
+    omote: 'img/first_omote.webp', ura: 'img/first_ura.webp', w: 1115, hOmote: 688, hUra: 684,
+    dateOn: 'ura', date: { y: 664, m: 820, d: 955, buyRow: 247, expRow: 306, full: true },
+    cols: [48.5, 254.5, 457.5, 656, 859.5, 1066.5], rows: [360, 542.5],
+    name: [716, 121],
+  },
+  v3_3: { // マスターV3 3回券：表の1行目は「ご購入日」（12/9 デンちゃんが絵を直す）
+    omote: 'img/v3_3kai_omote.webp', ura: 'img/v3_3kai_ura.webp', w: 1115, hOmote: 688, hUra: 683,
+    date: { y: 802, m: 901, d: 996, buyRow: 342, expRow: 403 },
+    seal: [977, 574],
+    cols: [93, 402.5, 710, 1021], rows: [139, 273],
+    name: [557, 476],
+  },
+  v3_7: { // マスターV3 7回券：3回券と同じ形で、枠が7つ・お名前の欄が4つ
+    omote: 'img/v3_7kai_omote.webp', ura: 'img/v3_7kai_ura.webp', w: 1115, hOmote: 688, hUra: 683,
+    date: { y: 802, m: 901, d: 996, buyRow: 342, expRow: 403 },
+    seal: [977, 574],
+    cols: [66, 209, 348.5, 488.5, 627.5, 766.5, 907.5, 1049.5], rows: [135.5, 265.5],
+    name: [298, 476],
+  },
+  v3_10: { // マスターV3 10回券：枠が5つ×2段で背が低いので、スタンプは小さく
+    omote: 'img/v3_10kai_omote.webp', ura: 'img/v3_10kai_ura.webp', w: 1115, hOmote: 688, hUra: 683,
+    date: { y: 802, m: 901, d: 996, buyRow: 342, expRow: 403 },
+    seal: [977, 574],
+    cols: [47, 252.5, 455, 659, 861.5, 1066], rows: [129, 206.5, 283],
+    name: [298, 474.5],
+  },
+  k5: {
+    omote: 'img/5kai_omote.webp', ura: 'img/5kai_ura.webp', w: 1127, hOmote: 680, hUra: 672,
+    date: { y: 862, m: 946, d: 1022, buyRow: 313, expRow: 370 },
+    seal: [959, 550],
+    cols: [43.5, 251.5, 458, 665.5, 873, 1080.5], rows: [138, 302],
+    name: [303, 425],
+  },
+};
+const SOON_DAYS = 30; // 期限まで30日を切ったら「あと◯日」を出す
+// レジアプリの中（上の「回数券」）に出ているときは、レジとやりとりする
+const HOST = (() => { try { return new URLSearchParams(location.search).has('embed') && window.parent !== window && window.parent.rejiHook || null; } catch (e) { return null; } })();
+// 本番のレジの中では、記録をスプレッドシートに残す（iPadにも写しを置き、電波が切れても使える）
+const SHEET = !!(HOST && HOST.live);
+const KEY = SHEET ? 'den-kaisuken-v1' : 'den-kaisuken-renshu-v1';
+const KEY_SYNC = 'den-kaisuken-synced-v1'; // スプレッドシートに届いたことを確かめた記録の中身（IDごと）
+// LINEの中の回数券の画面（お客様のスマホ）。/kaisuken/ で開いたとき
+const GAS_URL = 'https://script.google.com/macros/s/AKfycbxq16g_6ER5xfJ8q-DY4gnzTwwfIzzGSE9FZnJhlcMYJIMELES7IR8D9EEKQMFgYGCd/exec'; // レジと同じ受付
+const LIFF = { prod: '2013116535-iXR0wq7g', dev: '2013116533-6qecEBy2' }; // LINEミニアプリ「米ぬか酵素浴 田 回数券」
+const LINE_MODE = !HOST && (new URLSearchParams(location.search).has('line') || /^\/kaisuken(\/|$)/.test(location.pathname));
+const linkURL = token => `https://miniapp.line.me/${LIFF.prod}?c=${token}`;
+let lineLinked = {}; // お客様ID → LINEでつながっている人数
+const useName = ty => `${ty.menu || '酵素浴'} 回数券を使う`;
+
+// ===== 記録（このiPadの中だけ） =====
+let db = load();
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d && d.customers) return d; } catch (e) {}
+  return { customers: [], tickets: [], fakeToday: '' };
+}
+// お試し版（お試しサーバー.py で開いたとき）は、記録をパソコンに置いて、スマホと同じ記録を見る
+let SERVER = false, ver = 0, LAN = '', pushing = Promise.resolve(), pend = 0;
+function save() {
+  if (SHEET) { localStorage.setItem(KEY, JSON.stringify(db)); push(); return; }
+  if (!SERVER) { localStorage.setItem(KEY, JSON.stringify(db)); return; }
+  const body = JSON.stringify({ db });
+  pend++;
+  pushing = pushing.then(() => fetch('/api/db', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body })
+    .then(r => r.json()).then(j => { ver = j.ver; }).catch(() => toast('パソコンに記録を送れませんでした')).finally(() => { pend--; }));
+}
+async function pull() { // ほかの画面で変わった記録を取りに行く
+  if (!SERVER || pend) return false;
+  try {
+    const j = await (await fetch('/api/db')).json();
+    if (pend || j.ver === ver) return false;
+    ver = j.ver; db = j.db; return true;
+  } catch (e) { return false; }
+}
+// ===== スプレッドシートとのやりとり（本番） =====
+// 届いたことを確かめた中身と、今の中身がちがう記録だけを送る。送れなければ、あとで自動で送り直す
+let synced = (() => { try { return JSON.parse(localStorage.getItem(KEY_SYNC)) || {}; } catch (e) { return {}; } })();
+let syncing = false, again = false, syncErr = '', retry = 0;
+const recsOf = () => [...db.customers.map(r => ['c', r]), ...db.tickets.map(r => ['t', r])];
+const dirty = () => recsOf().filter(([, r]) => synced[r.id] !== JSON.stringify(r));
+function viewOf(t) {
+  const c = db.customers.find(x => x.id === t.cid), ty = typeOf(t);
+  const st = { ok: '使える', used: '使い終わり', expired: '期限切れ', void: '取り消し' }[state(t)];
+  return [c ? c.name : '', ty ? fullName(ty) : t.type, t.bought, t.expires || '', String(t.start), String(remain(t)),
+    usesOf(t).map(u => u.date.slice(5).replace('-', '/')).join(' '), codeOf(t), st + (t.source === 'paper' ? '（紙から）' : ''), t.sale || ''];
+}
+async function push() {
+  if (!SHEET) return;
+  if (syncing) { again = true; return; }
+  const ds = dirty();
+  if (!ds.length) { syncErr = ''; showSync(); return; }
+  syncing = true; again = false; showSync();
+  const sent = ds.map(([k, r]) => [k, r.id, JSON.stringify(r)]);
+  try {
+    const res = await HOST.remote({ type: 'k_save',
+      customers: ds.filter(([k]) => k === 'c').map(([, r]) => ({ data: r })),
+      tickets: ds.filter(([k]) => k === 't').map(([, r]) => ({ data: r, view: viewOf(r) })) });
+    if (!res || !res.ok) throw new Error(res && res.error || 'error');
+    sent.forEach(([, id, j]) => { synced[id] = j; });
+    localStorage.setItem(KEY_SYNC, JSON.stringify(synced));
+    syncErr = '';
+  } catch (e) {
+    syncErr = String(e.message || e);
+    if (syncErr === 'pass' && HOST.askPass) HOST.askPass();
+    clearTimeout(retry); retry = setTimeout(push, 30000);
+  }
+  syncing = false; showSync();
+  if (again || (!syncErr && dirty().length)) push();
+}
+// ほかの端末で変わった記録を取りに行く。まだ送れていない記録は、こちらを残す
+async function pullSheet() {
+  if (!SHEET) return false;
+  try {
+    const res = await HOST.remote({ type: 'k_load' });
+    if (!res || !res.ok) throw new Error(res && res.error || 'error');
+    const mine = new Set(dirty().map(([, r]) => r.id));
+    // 同じ記録は中身だけを入れかえる（開いている画面が持っている記録と、つながったままにするため）
+    const merge = (local, remote) => remote.forEach(r => {
+      synced[r.id] = JSON.stringify(r);
+      if (mine.has(r.id)) return; // まだ送れていない、こちらの記録を残す
+      const o = local.find(x => x.id === r.id);
+      if (!o) local.push(r);
+      else { Object.keys(o).forEach(k => delete o[k]); Object.assign(o, r); }
+    });
+    merge(db.customers, res.customers || []);
+    merge(db.tickets, res.tickets || []);
+    lineLinked = res.linked || {};
+    db.fakeToday = '';
+    localStorage.setItem(KEY, JSON.stringify(db));
+    localStorage.setItem(KEY_SYNC, JSON.stringify(synced));
+    if (mine.size) push();
+    return true;
+  } catch (e) { syncErr = String(e.message || e); showSync(); return false; }
+}
+function showSync() {
+  const el = $('sync');
+  if (!el || !SHEET) return;
+  const n = dirty().length;
+  el.className = 'sync' + (n && syncErr && !syncing ? ' warn' : '');
+  el.textContent = !n ? 'スプレッドシートに記録ずみ' : syncing ? `送っています ${n}件` : syncErr ? `まだ送れていない記録 ${n}件（自動で送り直します）` : `送っています ${n}件`;
+}
+
+function toast(msg, ms = 3200) {
+  const t = $('toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, ms);
+}
+// 受付番号（4けた）：お店でQRコードが読めないときに、番号で券を開く
+function newCode() { let c; do { c = String(1000 + Math.floor(Math.random() * 9000)); } while (db.tickets.some(t => t.code === c)); return c; }
+function codeOf(t) { if (t.code) return t.code; let h = 0; for (const ch of t.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return String(1000 + h % 9000); }
+const claimURL = token => `http://${LAN}/?phone=1&claim=${token}`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+// ===== 日付 =====
+function realToday() { const d = new Date(); return ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+function today() { return SHEET ? realToday() : db.fakeToday || realToday(); }
+function ymd(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+function parts(s) { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; }
+// 買った日の「nヶ月後の同じ日付」。その月に同じ日付が無いときは月末
+function addMonths(s, n) {
+  const { y, m, d } = parts(s);
+  const t = (m - 1) + n, ty = y + Math.floor(t / 12), tm = t % 12 + 1;
+  const last = new Date(ty, tm, 0).getDate();
+  return ymd(ty, tm, Math.min(d, last));
+}
+function daysBetween(a, b) { const A = parts(a), B = parts(b); return Math.round((Date.UTC(B.y, B.m - 1, B.d) - Date.UTC(A.y, A.m - 1, A.d)) / 86400000); }
+function jpw(s) { const { y, m, d } = parts(s); return `${y}年${m}月${d}日（${'日月火水木金土'[new Date(y, m - 1, d).getDay()]}）`; }
+function jp(s) { const { y, m, d } = parts(s); return `${y}年${m}月${d}日`; }
+function nowTime() { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; }
+const yen = n => n.toLocaleString('ja-JP') + '円';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ===== 回数券の状態 =====
+const typeOf = t => TYPES.find(x => x.key === t.type);
+const usesOf = t => t.uses.filter(u => !u.voided);
+const remain = t => t.start - usesOf(t).length;
+// 有効期限は、どの券も買った日から（売ったときに決まる）
+function expOf(t) { return t.expires; }
+function state(t) {
+  if (t.voided) return 'void';
+  if (remain(t) <= 0) return 'used';
+  if (expOf(t) && today() > expOf(t)) return 'expired';
+  return 'ok';
+}
+// いちばん最後に記録した1回（取り消すときに使う。あとから押した分もふくめて、記録した順）
+function lastRecorded(t) {
+  const us = usesOf(t); let best = null, key = '';
+  us.forEach((u, i) => { const k = (u.rec || u.date) + u.time + String(i).padStart(4, '0'); if (k >= key) { key = k; best = u; } });
+  return best;
+}
+// その日に、このお客様が使った記録（持っているどの券でも）。二重押しを防ぐために見る
+function usesOn(cid, date) {
+  const out = [];
+  db.tickets.filter(t => t.cid === cid && !t.voided).forEach(t => usesOf(t).forEach(u => { if (u.date === date) out.push({ t, u }); }));
+  return out.sort((a, b) => a.u.time < b.u.time ? -1 : 1);
+}
+function usedText(list) { // 「10:05に1人分」「10:05に2人分・14:20に1人分」
+  const g = []; list.forEach(({ u }) => { const k = u.time + (u.rec ? '（あとから記録）' : ''); const x = g.find(y => y.k === k); if (x) x.n++; else g.push({ k, n: 1 }); });
+  return g.map(x => `${x.k}に${x.n}人分`).join('・');
+}
+function daysLeft(t) { return expOf(t) ? daysBetween(today(), expOf(t)) : Infinity; }
+const expJp = t => `${jp(expOf(t))}まで`;
+// 並び順：期限の早い券から。期限が同じなら、使いかけの券（残りが少ない券）を先にして、1枚ずつ使い切れるようにする
+function ticketsOf(cid) {
+  const k = t => expOf(t) || '9999';
+  return db.tickets.filter(t => t.cid === cid && !t.voided)
+    .sort((a, b) => k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : remain(a) - remain(b));
+}
+// 同じ種類の使える券が2枚以上あるときの「◯枚目」（使う順）
+function nthOf(t) {
+  if (state(t) !== 'ok') return '';
+  const same = ticketsOf(t.cid).filter(x => x.type === t.type && state(x) === 'ok');
+  return same.length > 1 ? `${same.indexOf(t) + 1}枚目` : '';
+}
+
+// ===== 画面 =====
+let selected = null;
+const $ = id => document.getElementById(id);
+
+function render() {
+  renderPend();
+  $('today').textContent = '今日：' + jp(today()) + (db.fakeToday && !SHEET ? '（練習で変えた日付）' : '');
+  showSync();
+  renderList();
+  renderDetail();
+}
+
+function renderPend() {
+  const ps = HOST ? HOST.pending() : [];
+  $('pendbar').hidden = !ps.length;
+  if (ps.length) $('pendbar').innerHTML = `<span>⚠ お会計が済んで、まだお渡ししていない回数券：${ps.map(p => `${fullName(TYPES.find(x => x.key === p.key))} ${p.qty}枚`).join('・')}</span><button data-act="handOver">お渡しする</button>`;
+}
+
+function renderList() {
+  const q = $('q').value.trim();
+  const cs = db.customers.filter(c => !q || c.name.includes(q))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+  if (!db.customers.length) { $('list').innerHTML = '<p class="empty">まだお客様がいません。<br>上の「＋ 新しいお客様」から<br>入れてください。</p>'; return; }
+  if (!cs.length) { $('list').innerHTML = '<p class="empty">見つかりません。</p>'; return; }
+  $('list').innerHTML = cs.map(c => {
+    const live = ticketsOf(c.id).filter(t => state(t) === 'ok');
+    const soon = live.some(t => daysLeft(t) < SOON_DAYS);
+    const grp = {}; live.forEach(t => { const g = grp[t.type] || (grp[t.type] = { n: 0, r: 0 }); g.n++; g.r += remain(t); });
+    const sum = live.length ? Object.keys(grp).map(k => `${TYPES.find(x => x.key === k).short} ${grp[k].n > 1 ? `${grp[k].n}枚・` : ''}残り${grp[k].r}回`).join('・') : '使える回数券なし';
+    const td = usesOn(c.id, today());
+    return `<button class="who${c.id === selected ? ' on' : ''}${soon ? ' soon' : ''}" data-act="pick" data-id="${c.id}"><b>${esc(c.name)}${td.length ? `<span class="todayok">今日 ✓ ${td.length}回</span>` : ''}</b><small>${sum}${soon ? '（期限が近い券あり）' : ''}</small></button>`;
+  }).join('');
+}
+
+function expLine(t) {
+  const st = state(t), dl = daysLeft(t);
+  let tag = '';
+  if (st === 'expired') tag = `<span class="tag red">期限切れ</span>`;
+  else if (st === 'used') tag = `<span class="tag gray">使い終わりました</span>`;
+  else if (dl === 0) tag = `<span class="tag warn">今日が期限です</span>`;
+  else if (dl < SOON_DAYS) tag = `<span class="tag warn">期限まであと${dl}日</span>`;
+  return `<div class="exp">${expJp(t)}</div>${tag ? `<div>${tag}</div>` : ''}`;
+}
+
+function histRows(t, forShop) {
+  const rows = [];
+  t.uses.slice().reverse().forEach((u, i) => {
+    const lastLive = forShop && !u.voided && u === lastRecorded(t);
+    rows.push(`<div class="hrow${u.voided ? ' void' : ''}"><span>${jp(u.date)} ${u.rec ? `<small>（${jp(u.rec)} ${u.time}にあとから記録）</small>` : u.time}</span>${u.voided ? '<small>取り消し</small>' : (lastLive ? `<button class="mini red" data-act="undo" data-id="${t.id}">取り消す</button>` : '')}</div>`);
+  });
+  const first = t.source === 'paper'
+    ? `${jp(t.moved)} 紙の券から移す（残り${t.start}回）<br><small>${jp(t.bought)} ご購入</small>`
+    : `${jp(t.bought)} ご購入（${t.start}回）`;
+  rows.push(`<div class="hrow"><span>${first}</span>${forShop && !usesOf(t).length ? `<button class="mini" data-act="voidTicket" data-id="${t.id}">${t.source === 'paper' ? '移したのを取り消す' : '売ったのを取り消す'}</button>` : ''}</div>`);
+  return rows.join('');
+}
+
+function card(t) {
+  const st = state(t), ty = typeOf(t);
+  const btn = st === 'ok'
+    ? `<button class="use" data-act="use" data-id="${t.id}">1回使う</button>`
+    : `<div class="stop">${st === 'expired' ? '期限が切れているので使えません' : '残りがありません'}</div>`;
+  return `<div class="tk${st === 'ok' ? '' : ' old'}">
+    <div class="nm">${fullName(ty)}${nthOf(t) ? `<span class="nth">${nthOf(t)}</span>` : ''}<small>${ty.count}回・${priceText(ty)}</small></div>
+    <div class="left2">残り <b>${remain(t)}</b> 回</div>
+    ${expLine(t)}
+    ${(() => { const td = usesOf(t).filter(u => u.date === today()); return td.length ? `<div class="usedtoday">✓ 今日は ${usedText(td.map(u => ({ u })))} 使いました</div>` : ''; })()}
+    ${SERVER && t.claim && !t.voided ? (t.claimed ? `<div class="claimst">スマホで受け取り済み（受付番号 ${codeOf(t)}）</div>`
+      : `<div class="claimst wait">まだスマホで受け取っていません</div><button class="mini" data-act="claimQR" data-id="${t.id}">受け取り用のQRを出す</button>`) : ''}
+    ${btn}
+    <div class="hist">${histRows(t, true)}</div>
+  </div>`;
+}
+
+function renderDetail() {
+  const c = db.customers.find(x => x.id === selected);
+  if (!c) { $('detail').innerHTML = '<p class="empty">左からお客様を選ぶと、<br>お持ちの回数券が出ます。</p>'; return; }
+  const ts = ticketsOf(c.id);
+  const live = ts.filter(t => state(t) === 'ok'), old = ts.filter(t => state(t) !== 'ok');
+  $('detail').innerHTML = `
+    <div class="phead">
+      <h2>${esc(c.name)} 様</h2>
+      <button class="act fill" data-act="sell">回数券を売る</button>
+      <button class="act" data-act="paper">紙の回数券を移す</button>
+      <button class="act" data-act="phone">お客様の画面を見る</button>
+      ${SHEET ? `<button class="act${lineLinked[c.id] ? '' : ' line'}" data-act="lineLink">${lineLinked[c.id] ? `LINE：つながっています${lineLinked[c.id] > 1 ? `（${lineLinked[c.id]}人）` : ''}` : 'LINEで見られるようにする'}</button>` : ''}
+    </div>
+    ${live.length ? `<div class="cards">${live.map(card).join('')}</div>` : '<p class="empty">使える回数券はありません。</p>'}
+    ${old.length ? `<p class="done-h">使い終わった券・期限切れの券</p><div class="cards">${old.map(card).join('')}</div>` : ''}
+    <p style="margin-top:30px"><button class="mini" data-act="rename">お名前を直す</button></p>`;
+}
+
+// ===== 回数券の絵に、日付・お名前・スタンプを重ねる =====
+function stampSVG(date) {
+  const { y, m, d } = parts(date);
+  const ds = `${String(y).slice(2)}.${m}.${d}`; // 真ん中の日付は、読みやすいように大きく（長い日付は枠の中に収める）
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><g fill="none" stroke="#c42f25"><circle cx="50" cy="50" r="46" stroke-width="4.5"/><path d="M8 34 H92 M8 66 H92" stroke-width="2.5"/></g>
+    <g fill="#c42f25" text-anchor="middle" font-family="Hiragino Mincho ProN, serif" font-weight="700"><text x="50" y="29" font-size="20">田</text>
+    <text x="50" y="59.5" font-size="24" font-weight="800" font-family="Hiragino Sans, Arial, sans-serif"${ds.length > 6 ? ` textLength="${ds.length > 7 ? 80 : 74}" lengthAdjust="spacingAndGlyphs"` : ''}>${ds}</text><text x="50" y="84" font-size="14">酵素浴</text></g></svg>`;
+}
+const tilt = i => ((i * 37) % 15) - 7; // スタンプを少しずつ傾けて、手で押した感じにする
+function pos(x, y, W, H) { return `left:${(x / W * 100).toFixed(2)}%;top:${(y / H * 100).toFixed(2)}%`; }
+
+// ご購入日と有効期限を、絵の空いた欄に書く（年は、絵に「20」が印刷してあれば下2けただけ）
+function penDates(t, a, W, H) {
+  const dt = a.date, top = t.bought, ex = expOf(t);
+  const yy = y => dt.full ? y : String(y).slice(2);
+  const pen = (x, y, v, c) => `<span class="ov pen${c}" style="${pos(x, y, W, H)}">${v}</span>`;
+  const row = (s, r, c = '') => { if (!s) return ''; const p = parts(s); return pen(dt.y, r, yy(p.y), c) + pen(dt.m, r, p.m, c) + pen(dt.d, r, p.d, c); };
+  return row(top, dt.buyRow) + row(ex, dt.expRow, ' exp'); // 有効期限は赤で目立たせる
+}
+
+function artOmote(t) {
+  const a = ART[t.type]; if (!a) return '';
+  const W = a.w, H = a.hOmote;
+  return `<div class="art"><img src="${a.omote}" alt="${fullName(typeOf(t))}（表）">
+    ${a.dateOn === 'ura' ? '' : penDates(t, a, W, H)}
+    ${a.seal ? `<span class="ov st seal" style="${pos(a.seal[0], a.seal[1], W, H)};--r:-6deg">${stampSVG(t.bought)}</span>` : ''}</div>`;
+}
+
+function artUra(t, name, animateLast) { // animateLast：最後の何個をポンと押す動きにするか
+  const a = ART[t.type]; if (!a) return '';
+  const W = a.w, H = a.hUra, ty = typeOf(t);
+  const cells = [];
+  for (let r = 0; r < a.rows.length - 1; r++) for (let c = 0; c < a.cols.length - 1; c++)
+    cells.push([(a.cols[c] + a.cols[c + 1]) / 2, (a.rows[r] + a.rows[r + 1]) / 2]);
+  const cw = Math.min(...a.cols.slice(1).map((x, i) => x - a.cols[i])), ch = Math.min(...a.rows.slice(1).map((y, i) => y - a.rows[i]));
+  const sz = (Math.min(cw, ch) * 0.96 / W * 100).toFixed(2); // 枠ぎりぎりまで大きく
+  const before = ty.count - t.start; // 紙の券で使った回数
+  const us = usesOf(t);
+  let html = '';
+  for (let i = 0; i < before && i < cells.length; i++)
+    html += `<span class="ov paper" style="${pos(cells[i][0], cells[i][1], W, H)}">紙の券で使用</span>`;
+  us.forEach((u, k) => {
+    const i = before + k; if (i >= cells.length) return;
+    // 新しく押したスタンプ（記録した時刻がいちばん新しいもの）を、ポンと押す動きにする
+    const order = us.map((x, j) => j).sort((a, b) => ((us[a].rec || us[a].date) + us[a].time + a) < ((us[b].rec || us[b].date) + us[b].time + b) ? -1 : 1);
+    const back = us.length - 1 - order.indexOf(k), isNew = back < (+animateLast || 0);
+    const delay = isNew ? `;animation-delay:${(.35 + ((+animateLast || 0) - 1 - back) * .6).toFixed(2)}s` : '';
+    html += `<span class="ov st${isNew ? ' new' : ''}" style="${pos(cells[i][0], cells[i][1], W, H)};--r:${tilt(i)}deg${delay};width:${sz}cqw;height:${sz}cqw">${stampSVG(u.date)}</span>`;
+  });
+  if (name) html += `<span class="ov pen nm2" style="${pos(a.name[0], a.name[1], W, H)}">${esc(name)}</span>`;
+  if (a.dateOn === 'ura') html += penDates(t, a, W, H);
+  return `<div class="art"><img src="${a.ura}" alt="${fullName(ty)}（裏）">${html}</div>`;
+}
+
+// ===== 小さい窓 =====
+function openBox(html, cls = 'box') {
+  $('boxwrap').innerHTML = `<div class="${cls}${/done-art/.test(html) ? ' artbox' : ''}">${html}</div>`;
+  $('veil').hidden = false;
+  return $('boxwrap').firstElementChild;
+}
+function closeBox() { if (typeof scanStop === 'function' && scanStop) scanStop(); $('veil').hidden = true; $('boxwrap').innerHTML = ''; }
+$('veil').addEventListener('click', e => { if (e.target === $('veil')) closeBox(); });
+
+// ===== 操作 =====
+const acts = {
+  pick(el) { selected = el.dataset.id; render(); $('detail').scrollTop = 0; },
+
+  addCustomer() { nameBox('新しいお客様', '', name => {
+    const c = { id: uid(), name, created: today() };
+    db.customers.push(c); selected = c.id; save(); render();
+  }); },
+
+  rename() {
+    const c = db.customers.find(x => x.id === selected);
+    nameBox('お名前を直す', c.name, name => { c.name = name; save(); render(); });
+  },
+
+  sell(el, skip) {
+    const c = db.customers.find(x => x.id === selected);
+    // レジで会計が済んで、まだお渡ししていない券があるときは、二重のお会計にならないよう先に聞く
+    const ps = HOST && !skip ? HOST.pending() : [];
+    if (ps.length) {
+      const nm = p => `${fullName(TYPES.find(x => x.key === p.key))}${p.qty > 1 ? ` ${p.qty}枚` : ''}`;
+      const owner = p => { const o = p.cid && db.customers.find(x => x.id === p.cid); return o && o.id !== c.id ? `<br><small>（${esc(o.name)} 様にお渡しする予定のもの）</small>` : ''; };
+      const b0 = openBox(`<h2>レジでお会計が済んだ回数券が、まだお渡しされていません</h2>
+        <p class="note">同じ回数券をここで売ると、お会計が2回になります。レジで会計した券をお渡しするときは、下の券を選んでください。</p>
+        <div class="types">${ps.map((p, i) => `<button data-i="${i}"><b>${nm(p)} を ${esc(c.name)} 様にお渡しする</b>${owner(p)}</button>`).join('')}</div>
+        <div class="two"><button class="gray" id="no0">やめる</button><button class="gray" id="new0">ちがう券を売る</button></div>`);
+      b0.querySelectorAll('[data-i]').forEach(b => b.onclick = () => handOver(ps[+b.dataset.i], c));
+      b0.querySelector('#no0').onclick = closeBox;
+      b0.querySelector('#new0').onclick = () => acts.sell(null, true);
+      return;
+    }
+    let pick = null, qty = 1;
+    const box = openBox(`<h2>${esc(c.name)} 様に回数券を売る</h2>
+      <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b>${priceText(t)}・有効期限：${termText(t)}</button>`).join('')}</div>
+      <div id="qtyw" style="display:none"><label class="lbl">何枚ですか</label>
+        <div class="ppl" id="qty">${[1, 2, 3].map(k => `<button data-n="${k}">${k}枚</button>`).join('')}</div></div>
+      <div ${HOST ? 'hidden' : ''}><label class="lbl">買った日</label>
+      <input class="field" type="date" id="bd" value="${today()}"></div>
+      <p class="note" id="exp"></p>
+      ${HOST ? '<p class="note">「レジでお会計へ」を押すと、レジのお会計に入ります。お会計が済むと、この方にお渡しする画面に進みます。</p>' : ''}
+      <p class="err" id="er"></p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">${HOST ? 'レジでお会計へ' : '売る'}</button></div>`);
+    const show = () => {
+      const bd = box.querySelector('#bd').value, t = TYPES.find(x => x.key === pick);
+      if (t && t.once) qty = 1; // ファーストチケットはお一人様一枚限り
+      box.querySelector('#qtyw').style.display = t && !t.once ? '' : 'none';
+      box.querySelectorAll('#qty button').forEach(b => b.classList.toggle('on', +b.dataset.n === qty));
+      box.querySelector('#ok').textContent = HOST ? 'レジでお会計へ' : qty === 1 ? '売る' : `${qty}枚売る`;
+      box.querySelector('#exp').innerHTML = !t || !bd ? ''
+        : (qty > 1 && t.price ? `<b style="font-size:19px;color:var(--ink,#2d241a)">合計 ${yen(t.price * qty)}</b>（${yen(t.price)} × ${qty}枚）<br>` : '') + `有効期限：${jp(addMonths(bd, t.months))}まで${qty > 1 ? `（${qty}枚とも同じ）` : ''}`;
+    };
+    box.querySelectorAll('.types button').forEach(b => b.onclick = () => {
+      pick = b.dataset.k; box.querySelectorAll('.types button').forEach(x => x.classList.toggle('on', x === b));
+      box.querySelector('#er').textContent = ''; show();
+    });
+    box.querySelectorAll('#qty button').forEach(b => b.onclick = () => { qty = +b.dataset.n; show(); });
+    box.querySelector('#bd').oninput = show;
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => {
+      const bd = box.querySelector('#bd').value, t = TYPES.find(x => x.key === pick);
+      if (!t) { box.querySelector('#er').textContent = '回数券の種類を選んでください'; return; }
+      if (!bd) { box.querySelector('#er').textContent = '買った日を入れてください'; return; }
+      const add = () => {
+        if (HOST) { closeBox(); HOST.toCart({ key: t.key, qty, cid: c.id, cname: c.name, name: fullName(t), price: t.price, cat: t.menu || '酵素浴' }); return; }
+        const claim = uid();
+        for (let i = 0; i < qty; i++)
+          db.tickets.push({ id: uid(), cid: c.id, type: t.key, start: t.count, bought: bd, expires: addMonths(bd, t.months), source: 'sale', code: newCode(), claim, voided: false, uses: [] });
+        save(); render();
+        const money = `${qty > 1 && t.price ? `合計 ${yen(t.price * qty)}（${yen(t.price)} × ${qty}枚）です。<br>` : ''}有効期限は ${jp(addMonths(bd, t.months))} までです。<br>お代金は、いつものレジで受け取ってください。`;
+        if (SERVER) claimBox(claim, `${esc(c.name)} 様に<b>${fullName(t)}</b>${qty > 1 ? `を<b>${qty}枚</b>` : 'を'}お渡しします`, money);
+        else doneBox(`${esc(c.name)} 様に<br><b>${fullName(t)}</b>を${qty > 1 ? `<b>${qty}枚</b>` : ''}お渡ししました`, money);
+      };
+      const had = t.once && db.tickets.some(x => x.cid === c.id && x.type === t.key && !x.voided);
+      if (had) {
+        openBox(`<h2>ファーストチケットは、お一人様一枚限りです</h2>
+          <p class="note">${esc(c.name)} 様は、すでにファーストチケットをお持ちです（使い終わった券も含みます）。それでも売りますか？</p>
+          <div class="two"><button class="gray" id="no2">やめる</button><button class="big brown" id="ok2">それでも売る</button></div>`);
+        $('no2').onclick = closeBox; $('ok2').onclick = add;
+      } else add();
+    };
+  },
+
+  lineLink() { lineLinkBox(db.customers.find(x => x.id === selected)); },
+
+  paper() {
+    const c = db.customers.find(x => x.id === selected);
+    let pick = null, left = 1;
+    const box = openBox(`<h2>紙の回数券を移す</h2>
+      <p class="note">紙の回数券をお持ちの方の、今の残り回数を入れます。紙の券はお預かりするか、移したしるしを付けてください。</p>
+      <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b></button>`).join('')}</div>
+      <label class="lbl">紙の券を買った日</label>
+      <input class="field" type="date" id="bd" value="">
+      <p class="note" id="exp"></p>
+      <label class="lbl">今の残り回数（今日使う分は、まだ引かない）</label>
+      <div class="stepper"><button id="mn">−</button><b id="lv">1回</b><button id="pl">＋</button></div>
+      <p class="err" id="er"></p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">移す</button></div>`);
+    const t = () => TYPES.find(x => x.key === pick);
+    const show = () => {
+      const bd = box.querySelector('#bd').value;
+      box.querySelector('#lv').textContent = left + '回';
+      if (!t() || !bd) { box.querySelector('#exp').textContent = ''; return; }
+      const ex = addMonths(bd, t().months);
+      box.querySelector('#exp').textContent = `有効期限：${jp(ex)}まで` + (today() > ex ? '（もう期限が切れています）' : '');
+    };
+    box.querySelectorAll('.types button').forEach(b => b.onclick = () => {
+      pick = b.dataset.k; box.querySelectorAll('.types button').forEach(x => x.classList.toggle('on', x === b));
+      left = Math.min(left, t().count); box.querySelector('#er').textContent = ''; show();
+    });
+    box.querySelector('#bd').oninput = show;
+    box.querySelector('#mn').onclick = () => { left = Math.max(1, left - 1); show(); };
+    box.querySelector('#pl').onclick = () => { left = Math.min(t() ? t().count : 10, left + 1); show(); };
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => {
+      const bd = box.querySelector('#bd').value;
+      if (!t()) { box.querySelector('#er').textContent = '回数券の種類を選んでください'; return; }
+      if (!bd) { box.querySelector('#er').textContent = '紙の券を買った日を入れてください'; return; }
+      if (bd > today()) { box.querySelector('#er').textContent = '買った日が、今日より後になっています'; return; }
+      db.tickets.push({ id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), code: newCode(), voided: false, uses: [] });
+      save(); render(); closeBox();
+      if (SHEET && !lineLinked[c.id]) lineLinkBox(c); // 紙から移したら、そのままお客様のLINEにも入れる
+    };
+  },
+
+  use(el) {
+    const t = db.tickets.find(x => x.id === el.dataset.id), c = db.customers.find(x => x.id === t.cid), r = remain(t);
+    // 同じ世帯で分けて使える券は、一緒に来た人数分をまとめて使える（ファーストチケットはお一人様だけ）
+    const max = typeOf(t).once ? 1 : Math.min(3, r);
+    let n = 1, day = today(), agree = false;
+    const box = openBox(`<h2>回数券を使います</h2>
+      <div class="confirm">${esc(c.name)} 様<br>${fullName(typeOf(t))}<br>残り <span class="arrow" id="ar"></span></div>
+      <div class="dup" id="dup" hidden></div>
+      ${max > 1 ? `<label class="lbl">何人分使いますか</label><div class="ppl">${[1, 2, 3].slice(0, max).map(k => `<button data-n="${k}">${k}人</button>`).join('')}</div>
+        <p class="note">ご家族で一緒に来られたときは、人数分を選びます。</p>` : ''}
+      <label class="lbl">使った日</label>
+      <div class="dayrow"><b id="dayv"></b><button class="mini" id="dayb">押し忘れた日の分を押す</button></div>
+      <input class="field" type="date" id="dayi" value="${day}" min="${t.bought}" max="${today()}" hidden>
+      <p class="note" id="dayn" hidden>押し忘れた日を選びます。スタンプはその日の日付で押され、記録には今日あとから記録したことも残ります。</p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big" id="ok"></button></div>`);
+    const show = () => {
+      const done = usesOn(c.id, day), dup = box.querySelector('#dup');
+      box.querySelector('#ar').textContent = `${r}回 → ${r - n}回`;
+      box.querySelector('#dayv').textContent = day === today() ? `今日（${jpw(day)}）` : jpw(day);
+      // その日にもう使っていたら、二重押しでないか確かめてもらう
+      dup.hidden = !done.length;
+      if (done.length) dup.innerHTML = `<b>⚠ ${day === today() ? '今日' : jpw(day)}は、もう ${done.length}回 使っています</b><br>${usedText(done)}（${[...new Set(done.map(x => fullName(typeOf(x.t))))].join('・')}）
+        <label class="agree"><input type="checkbox" id="ag"${agree ? ' checked' : ''}> ご家族の分なので、さらに押します</label>`;
+      const ag = box.querySelector('#ag'); if (ag) ag.onchange = () => { agree = ag.checked; show(); };
+      const ok = box.querySelector('#ok');
+      ok.disabled = !!done.length && !agree;
+      ok.textContent = (done.length && !agree) ? '確認待ち' : (n === 1 ? '使う' : `${n}人分使う`);
+      box.querySelectorAll('.ppl button').forEach(b => b.classList.toggle('on', +b.dataset.n === n));
+    };
+    box.querySelectorAll('.ppl button').forEach(b => b.onclick = () => { n = +b.dataset.n; show(); });
+    box.querySelector('#dayb').onclick = () => { box.querySelector('#dayi').hidden = false; box.querySelector('#dayn').hidden = false; box.querySelector('#dayb').hidden = true; };
+    box.querySelector('#dayi').oninput = e => { const v = e.target.value; if (v && v >= t.bought && v <= today()) { day = v; agree = false; show(); } };
+    show();
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => {
+      if (state(t) !== 'ok' || n > remain(t)) { closeBox(); return; }
+      if (usesOn(c.id, day).length && !agree) return;
+      const time = nowTime();
+      const sale = HOST ? HOST.recordUse({ name: useName(typeOf(t)) + (day !== today() ? `（${parts(day).m}月${parts(day).d}日の分）` : ''), cat: typeOf(t).menu || '酵素浴', n }) : undefined;
+      for (let i = 0; i < n; i++) t.uses.push({ id: uid(), date: day, time, voided: false, ...(day !== today() ? { rec: today() } : {}), ...(sale ? { sale } : {}) });
+      t.uses.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); // 日付の順に並べる（あとから押した分も、その日の位置に入る）
+      save(); render();
+      doneBox(`残り <b style="font-size:40px">${remain(t)}</b> 回`, `${esc(c.name)} 様の${fullName(typeOf(t))}を${day === today() ? '' : `${jpw(day)}の分として`}${n === 1 ? '1回' : `${n}人分（${n}回）`}使いました。<br>有効期限は ${jp(expOf(t))} までです。`,
+        ART[t.type] ? `<div class="done-art">${artUra(t, c.name, n)}</div>` : '');
+    };
+  },
+
+  undo(el) {
+    const t = db.tickets.find(x => x.id === el.dataset.id), u = lastRecorded(t);
+    if (!u) return;
+    const box = openBox(`<h2>使ったのを取り消しますか</h2>
+      <p class="note">${jp(u.date)} ${u.time} に使った1回を取り消して、残りを${remain(t)}回から${remain(t) + 1}回にもどします。記録には「取り消し」として残ります。2人分まとめて使ったときは、1回分ずつ取り消します。</p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">取り消す</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => {
+      u.voided = true;
+      if (HOST && u.sale) { // 一緒に押した人数分のうち、残っている分だけレジに記録し直す
+        const rest = t.uses.filter(x => x.sale === u.sale && !x.voided);
+        const nid = HOST.unrecordUse(u.sale, rest.length);
+        rest.forEach(x => { x.sale = nid || undefined; });
+      }
+      save(); render(); closeBox();
+    };
+  },
+
+  voidTicket(el) {
+    const t = db.tickets.find(x => x.id === el.dataset.id);
+    const paper = t.source === 'paper';
+    const box = openBox(`<h2>${paper ? '移したのを取り消しますか' : '売ったのを取り消しますか'}</h2>
+      <p class="note">${fullName(typeOf(t))}（${jp(t.bought)} ご購入）を、まちがいとして取り消します。お客様の画面からも消えます。${paper ? '' : HOST ? 'レジの会計は、レジの「今日の売上」から取り消してください。' : 'お代金の返し方は、いつものとおりにしてください。'}</p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">取り消す</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => { t.voided = true; save(); render(); closeBox(); };
+  },
+
+  phone() { phoneBox(null); },
+  handOver() { handOver(); },
+
+  // 1日の終わりに、予約表と見くらべて押し忘れがないか確かめる
+  check() {
+    const rows = db.customers.map(c => {
+      const live = ticketsOf(c.id).filter(t => state(t) === 'ok'), td = usesOn(c.id, today());
+      return (live.length || td.length) ? { c, live, td } : null;
+    }).filter(Boolean).sort((a, b) => a.c.name.localeCompare(b.c.name, 'ja'));
+    const done = rows.filter(r => r.td.length).length;
+    const box = openBox(`<h2>今日の確認（${jpw(today())}）</h2>
+      <p class="note">今日の予約表と見くらべてください。来られた方に ✓ が付いていなければ、押し忘れです。回数券をお持ちの方 ${rows.length}人のうち、今日押した方は ${done}人です。</p>
+      ${rows.length ? rows.map(r => `<div class="chk${r.td.length ? ' ok' : ''}"><div><b>${esc(r.c.name)} 様</b><br><small>${r.live.map(t => `${typeOf(t).short} 残り${remain(t)}回`).join('・') || '使える券なし'}</small></div>
+        ${r.td.length ? `<span class="chkok">✓ 押しました<br><small>${usedText(r.td)}</small></span>`
+          : (r.live.length ? `<button class="mini" data-chk="${r.live[0].id}">来られたので押す</button>` : '')}</div>`).join('')
+        : '<p class="empty" style="margin:30px 0">回数券をお持ちの方はいません。</p>'}
+      <div class="two"><button class="gray" id="no">閉じる</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelectorAll('[data-chk]').forEach(b => b.onclick = () => {
+      const t = db.tickets.find(x => x.id === b.dataset.chk);
+      selected = t.cid; render(); acts.use({ dataset: { id: t.id } });
+    });
+  },
+
+  claimQR(el) {
+    const t = db.tickets.find(x => x.id === el.dataset.id), c = db.customers.find(x => x.id === t.cid);
+    claimBox(t.claim, `${esc(c.name)} 様の<b>${fullName(typeOf(t))}</b>`);
+  },
+
+  // お客様のスマホに出ている受付番号（4けた）で、その方の券を開く（12/11 デンちゃん：QRコードを読むのはいらない）
+  scan() {
+    let v = '';
+    const box = openBox(`<h2>受付番号で開く</h2>
+      <p class="note">お客様のスマホの回数券に出ている「受付番号」（4けた）を押してください。</p>
+      <div class="codev" id="cv"></div>
+      <div class="ckeys">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '消す'].map(k => k ? `<button data-k="${k}">${k}</button>` : '<span></span>').join('')}</div>
+      <p class="err" id="er"></p>
+      <div class="two"><button class="gray" id="no">やめる</button></div>`);
+    const show = () => { box.querySelector('#cv').innerHTML = [0, 1, 2, 3].map(i => `<span>${v[i] || ''}</span>`).join(''); };
+    show();
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const er = box.querySelector('#er'); er.textContent = '';
+      v = b.dataset.k === '消す' ? v.slice(0, -1) : (v + b.dataset.k).slice(0, 4);
+      show();
+      if (v.length === 4) { // 4けたそろったら、すぐ開く
+        const t = findByScan(v);
+        if (t) openScanned(t); else { er.textContent = `${v} の回数券は見つかりません。番号を確かめてください`; v = ''; setTimeout(show, 600); }
+      }
+    });
+    box.querySelector('#no').onclick = closeBox;
+  },
+
+  log() {
+    const rows = [];
+    db.tickets.forEach(t => t.uses.forEach(u => { if (u.date === today()) rows.push({ t, u, c: db.customers.find(x => x.id === t.cid) }); }));
+    rows.sort((a, b) => a.u.time < b.u.time ? -1 : 1);
+    const live = rows.filter(r => !r.u.voided).length;
+    const box = openBox(`<h2>今日使った券（${jp(today())}）</h2>
+      <p class="note">全部で ${live} 回。紙の記録とくらべるときに使ってください。</p>
+      ${rows.length ? rows.map(r => `<div class="logrow${r.u.voided ? ' void' : ''}"><span>${r.u.time}　${esc(r.c ? r.c.name : '')} 様</span><span>${fullName(typeOf(r.t))}${r.u.voided ? '（取り消し）' : ''}</span></div>`).join('') : '<p class="empty" style="margin:30px 0">今日はまだありません。</p>'}
+      <div class="two"><button class="gray" id="no">閉じる</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+  },
+
+  settings() {
+    const box = openBox(`<h2>練習の設定</h2>
+      <label class="lbl">「今日」の日付を変える</label>
+      <p class="note">期限切れや「あと◯日」の出かたを試すときに使います。空にすると、本当の今日にもどります。</p>
+      <input class="field" type="date" id="fd" value="${db.fakeToday}">
+      <div class="two"><button class="gray" id="rs">本当の今日にもどす</button><button class="big brown" id="ok">この日にする</button></div>
+      <label class="lbl" style="margin-top:28px">練習の記録を全部消す</label>
+      <p class="note">お客様と回数券の練習の記録を、このiPadから全部消します。元にはもどせません。</p>
+      <button class="gray" id="wipe" style="color:var(--red)">全部消す</button>
+      <div class="two"><button class="gray" id="no">閉じる</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => { db.fakeToday = box.querySelector('#fd').value; save(); render(); closeBox(); };
+    box.querySelector('#rs').onclick = () => { db.fakeToday = ''; save(); render(); closeBox(); };
+    box.querySelector('#wipe').onclick = () => {
+      const b2 = openBox(`<h2>本当に全部消しますか</h2><p class="note">お客様 ${db.customers.length} 人、回数券 ${db.tickets.length} 枚の練習の記録が消えます。</p>
+        <div class="two"><button class="gray" id="no">やめる</button><button class="big" style="background:var(--red)" id="ok">全部消す</button></div>`);
+      b2.querySelector('#no').onclick = closeBox;
+      b2.querySelector('#ok').onclick = () => { db = { customers: [], tickets: [], fakeToday: '' }; selected = null; save(); render(); closeBox(); };
+    };
+  },
+};
+
+function nameBox(title, val, cb) {
+  const box = openBox(`<h2>${title}</h2>
+    <label class="lbl">お名前</label>
+    <input class="field" id="nm" value="${esc(val)}" placeholder="例：田中 花子" autocomplete="off">
+    <p class="note">同じお名前の方がいるときは、うしろに地区などを足すと分けやすいです（例：田中 花子（古宮））。</p>
+    <p class="err" id="er"></p>
+    <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">決める</button></div>`);
+  const nm = box.querySelector('#nm');
+  setTimeout(() => nm.focus(), 50);
+  nm.oninput = () => { box.querySelector('#er').textContent = ''; };
+  box.querySelector('#no').onclick = closeBox;
+  box.querySelector('#ok').onclick = () => {
+    const name = nm.value.trim().replace(/\s*様$/, '');
+    if (!name) { box.querySelector('#er').textContent = 'お名前を入れてください'; return; }
+    if (db.customers.some(c => c.name === name && c.name !== val)) { box.querySelector('#er').textContent = '同じお名前の方がいます。うしろに地区などを足してください'; return; }
+    closeBox(); cb(name);
+  };
+}
+
+function doneBox(head, body, art = '', after, label = '閉じる') {
+  const box = openBox(`<div style="text-align:center">${art}<p style="font-size:22px;line-height:1.6;margin:6px 0 10px">${head}</p>
+    <p class="note">${body}</p><button class="big" id="ok">${label}</button></div>`);
+  box.querySelector('#ok').onclick = () => { closeBox(); if (after) after(); };
+}
+
+// ===== レジでお会計が済んだ回数券を、お客様にお渡しする =====
+// p0：どのお渡し待ちか（なければ一番上）　c0：お渡しするお客様が決まっているとき
+function handOver(p0, c0) {
+  const p = p0 && p0.key ? p0 : HOST && HOST.pending()[0];
+  if (!p) return;
+  const t = TYPES.find(x => x.key === p.key), ex = addMonths(today(), t.months);
+  const give = c => {
+    const doIt = () => {
+      const claim = uid();
+      for (let i = 0; i < p.qty; i++)
+        db.tickets.push({ id: uid(), cid: c.id, type: t.key, start: t.count, bought: today(), expires: ex, source: 'sale', sale: p.sale, code: newCode(), claim, voided: false, uses: [] });
+      save(); HOST.handed(p.id); selected = c.id; $('q').value = ''; render();
+      const more = HOST.pending().length;
+      const head = `${esc(c.name)} 様に<br><b>${fullName(t)}</b>を${p.qty > 1 ? `<b>${p.qty}枚</b>` : ''}お渡ししました`;
+      const body = SHEET ? `有効期限は ${jp(ex)} までです。`
+        : `有効期限は ${jp(ex)} までです。<br>本番では、ここで受け取り用のQRコードが出ます。お客様のスマホで読んでもらうと、LINEに回数券が入ります。`;
+      if (SHEET) doneBox(head, body, ART[t.key] ? `<div class="done-art">${artOmote(db.tickets[db.tickets.length - 1])}</div>` : '',
+        () => lineLinkBox(c, more ? handOver : null), 'つぎへ：お客様のLINEに入れる');
+      else if (SERVER) claimBox(claim, head.replace('お渡ししました', 'お渡しします'), `有効期限は ${jp(ex)} までです。`);
+      else doneBox(head, body, ART[t.key] ? `<div class="done-art">${artOmote(db.tickets[db.tickets.length - 1])}</div>` : '', more ? handOver : null, more ? `次の回数券へ（あと${more}件）` : '閉じる');
+    };
+    const had = t.once && db.tickets.some(x => x.cid === c.id && x.type === t.key && !x.voided);
+    if (!had) return doIt();
+    const b2 = openBox(`<h2>ファーストチケットは、お一人様一枚限りです</h2>
+      <p class="note">${esc(c.name)} 様は、すでにファーストチケットをお持ちです（使い終わった券も含みます）。それでもお渡ししますか？</p>
+      <div class="two"><button class="gray" id="no2">選び直す</button><button class="big brown" id="ok2">それでもお渡しする</button></div>`);
+    b2.querySelector('#no2').onclick = known ? closeBox : () => handOver(p); b2.querySelector('#ok2').onclick = doIt;
+  };
+  const known = c0 && c0.id ? c0 : p.cid && db.customers.find(c => c.id === p.cid);
+  if (known) return give(known);
+  const box = openBox(`<h2>回数券をお渡しします</h2>
+    <div class="confirm">${fullName(t)}${p.qty > 1 ? ` × ${p.qty}枚` : ''}<br><small>有効期限：${jp(ex)}まで</small></div>
+    <label class="lbl">どなたにお渡ししますか</label>
+    <input class="field" id="hq" type="search" placeholder="お名前でさがす" autocomplete="off">
+    <div class="picks" id="hl"></div>
+    <button class="addwho" id="hn" style="width:100%">＋ 新しいお客様</button>
+    <div class="two"><button class="gray" id="later">あとでお渡しする</button></div>`);
+  const list = () => {
+    const q = box.querySelector('#hq').value.trim();
+    const cs = db.customers.filter(c => !q || c.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    box.querySelector('#hl').innerHTML = cs.length ? cs.map(c => `<button class="who" data-c="${c.id}"><b>${esc(c.name)}</b><small>${ticketsOf(c.id).filter(x => state(x) === 'ok').map(x => `${typeOf(x).short} 残り${remain(x)}回`).join('・') || '使える回数券なし'}</small></button>`).join('')
+      : `<p class="note" style="padding:10px 14px;margin:0">${db.customers.length ? '見つかりません。' : 'まだお客様がいません。'}下の「＋ 新しいお客様」から入れてください。</p>`;
+    box.querySelector('#hl').hidden = false;
+    box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => give(db.customers.find(c => c.id === b.dataset.c)));
+  };
+  box.querySelector('#hq').oninput = list;
+  box.querySelector('#hn').onclick = () => nameBox('新しいお客様', '', name => {
+    const c = { id: uid(), name, created: today() }; db.customers.push(c); save(); give(c);
+  });
+  box.querySelector('#later').onclick = () => { closeBox(); render(); };
+  list();
+}
+window.kaisukenHook = { handOver, async refresh() {
+  if (SHEET) { render(); if ($('veil').hidden && await pullSheet()) render(); return; }
+  if (!SERVER) db = load(); render();
+} };
+
+// ===== お客様の画面（本番ではお客様のLINEの中に出る） =====
+// 有効期限の札。お客様にいちばんはっきり見てほしいので、赤い枠で大きく出す
+function expBox(t) {
+  const st = state(t), dl = daysLeft(t), { y, m, d } = parts(expOf(t));
+  const sub = st === 'expired' ? '<div class="s">期限が切れました</div>'
+    : st === 'used' ? '<div class="s">使い終わりました</div>'
+    : dl === 0 ? '<div class="s warn">今日が期限です</div>'
+    : dl < SOON_DAYS ? `<div class="s warn">期限まで あと${dl}日です</div>` : `<div class="s">あと${dl}日</div>`;
+  return `<div class="expbox${st === 'ok' ? '' : ' over'}"><span class="l">有効期限</span><span class="v">${y}年${m}月${d}日<small>まで</small></span>${sub}</div>`;
+}
+// お客様の画面の中身（cid：お客様、tid：開いている券、anim：{券のid: 新しく押されたスタンプの数}）
+function phoneHTML(cid, tid, anim = {}) {
+  const c = db.customers.find(x => x.id === cid);
+  if (!c) return phoneWelcome();
+  const ts = ticketsOf(c.id), live = ts.filter(t => state(t) === 'ok'), old = ts.filter(t => state(t) !== 'ok');
+  if (!tid) {
+    const pc = t => {
+      const st = state(t);
+      return `<button class="pc${st === 'ok' ? '' : ' old'}" data-p="${t.id}"><div class="nm">${fullName(typeOf(t))}${nthOf(t) ? `<span class="nth">${nthOf(t)}</span>` : ''}</div>
+        <div class="row2"><div class="n">残り <b>${remain(t)}</b> 回</div>${expBox(t)}</div>
+        ${ART[t.type] ? `<div style="margin-top:10px">${artOmote(t)}</div>` : ''}</button>`;
+    };
+    return `<p class="shop">${esc(c.name)} 様</p><h3>お持ちの回数券</h3>
+      ${live.length ? live.map(pc).join('') : '<p class="note">今お使いいただける回数券はありません。</p>'}
+      ${old.length ? `<p class="note" style="margin-top:18px">使い終わった券・期限が切れた券</p>${old.map(pc).join('')}` : ''}`;
+  }
+  const t = db.tickets.find(x => x.id === tid);
+  // ご利用の記録：同じ日にまとめて使った分（ご家族の分）は1行にまとめ、新しい日を上に
+  const days = []; let left = t.start;
+  usesOf(t).forEach(u => { left--; const d = days[days.length - 1]; if (d && d.date === u.date) { d.n++; d.left = left; } else days.push({ date: u.date, n: 1, left }); });
+  const rows = days.reverse().map((d, i) => `<div class="urow${i === 0 ? ' last' : ''}"><div class="ud"><small>${parts(d.date).y}年</small>${jpw(d.date).replace(/^\d+年/, '')}</div>
+    <div class="un">${d.n > 1 ? `${d.n}回（${d.n}人分）` : '1回'}ご利用<br><small>残り${d.left}回</small></div></div>`).join('');
+  return `<button class="pback" data-back="1">‹ お持ちの回数券</button>
+    <h3 style="margin-bottom:4px">${fullName(typeOf(t))}${nthOf(t) ? `<span class="nth">${nthOf(t)}</span>` : ''}</h3>
+    <div style="font-size:17px;font-weight:700">残り ${remain(t)}回${usesOf(t).length ? `<span class="lastuse">前回のご利用：${jpw(usesOf(t).slice(-1)[0].date)}</span>` : ''}</div>
+    ${expBox(t)}
+    ${state(t) === 'ok' ? `<div class="pqr"><div class="code">受付番号</div><div class="bigcode">${codeOf(t)}</div><div>ご来店のときに、受付でこの番号をお伝えください</div></div>` : ''}
+    ${ART[t.type] ? `<div class="arts">${artOmote(t)}${artUra(t, c.name, anim[t.id] || false)}</div>` : ''}
+    <div class="uhead">ご利用の記録</div>
+    ${rows || '<p class="note">まだご利用はありません。</p>'}${t.source === 'paper'
+      ? `<div class="prow first"><span>${jp(t.moved)} 紙の券から移しました</span><span>残り${t.start}回</span></div><div class="prow first"><span>${jp(t.bought)} ご購入</span><span></span></div>`
+      : `<div class="prow first"><span>${jp(t.bought)} ご購入</span><span>${t.start}回</span></div>`}`;
+}
+// 回数券をまだお持ちでない方に出す画面（回数券のご案内）
+function phoneWelcome() {
+  return `<h3>お持ちの回数券はありません</h3>
+    <p class="note">回数券は、受付でお求めいただけます。お求めのときに出るQRコードを、このスマホのカメラで読むと、ここに回数券が入ります。</p>
+    <div style="font-weight:700;margin:16px 0 4px">回数券のご案内</div>
+    ${TYPES.map(t => `<div class="menu"><span>${fullName(t)}（${t.count}回）<br><small>有効期限：ご購入日から${termText(t)}</small></span><b>${priceText(t)}</b></div>`).join('')}`;
+}
+function bindPhone(root, go) {
+  root.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go(b.dataset.p));
+  const bk = root.querySelector('[data-back]'); if (bk) bk.onclick = () => go(null);
+}
+// お店の画面から「お客様の画面を見る」
+function phoneBox(tid) {
+  const box = openBox(`<div class="pbar"><b>米ぬか酵素浴 田</b><button class="mini" id="cl">閉じる</button></div><div class="pbody">${phoneHTML(selected, tid)}</div>`, 'phone');
+  box.querySelector('#cl').onclick = closeBox;
+  bindPhone(box, phoneBox);
+}
+
+// ===== 本番：お客様のLINEに回数券を入れるQRコード（お店のiPadに出して、お客様のスマホのカメラで読む） =====
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitSynced() { push(); for (let i = 0; i < 40 && (syncing || dirty().length); i++) await sleep(500); return !dirty().length; }
+async function lineLinkBox(c, after) {
+  const done = () => { closeBox(); render(); if (after) after(); };
+  const box = openBox(`<div style="text-align:center"><p style="font-size:20px;margin:6px 0">QRコードを用意しています…</p></div>`);
+  let res = null;
+  try { if (await waitSynced()) res = await HOST.remote({ type: 'k_link', cid: c.id }); } catch (e) {}
+  if (!box.isConnected) return;
+  if (!res || !res.ok) {
+    box.innerHTML = `<h2>QRコードを出せませんでした</h2><p class="note">電波を確かめてから、お客様の画面の「LINEで見られるようにする」で、もう一度出してください。</p><button class="big" id="ok">閉じる</button>`;
+    box.querySelector('#ok').onclick = done; return;
+  }
+  box.innerHTML = `<div style="text-align:center"><p style="font-size:20px;line-height:1.6;margin:0 0 6px"><b>${esc(c.name)} 様</b>のLINEに、回数券を入れます</p>
+    <div class="claimqr">${qrSVG(linkURL(res.token))}</div>
+    <p style="font-size:17px;font-weight:700;margin:8px 0 2px">お客様のスマホのカメラで、このQRコードを読んでもらってください</p>
+    <p class="note" id="clst">LINEが開いて、お客様のLINEに回数券が入ります。ご家族も同じ券を見るときは、もう一度出してください。</p>
+    <div class="two"><button class="gray" id="no">あとで</button><button class="big" id="ok">閉じる</button></div></div>`;
+  box.querySelector('#no').onclick = done; box.querySelector('#ok').onclick = done;
+  for (let i = 0; i < 100 && box.isConnected; i++) { // 5分ほど、読んだかどうかを見る
+    await sleep(3000);
+    if (!box.isConnected) return;
+    try {
+      const st = await HOST.remote({ type: 'k_link_status', token: res.token });
+      if (st && st.used) {
+        lineLinked[c.id] = (lineLinked[c.id] || 0) + 1;
+        box.querySelector('#clst').innerHTML = '<b style="color:var(--green);font-size:19px">お客様のLINEに入りました ✓</b>';
+        return;
+      }
+    } catch (e) {}
+  }
+}
+
+// ===== お客様のスマホ：LINEの中の回数券の画面 =====
+function loadScript(src) { return new Promise((ok, ng) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = ng; document.head.appendChild(s); }); }
+async function startLine() {
+  document.querySelector('.screen').hidden = true; $('ppage').hidden = false;
+  document.title = '回数券｜米ぬか酵素浴 田';
+  const msg = t => { $('ppage').innerHTML = `<div class="pbar"><b>米ぬか酵素浴 田</b></div><div class="pbody"><p style="font-size:16px;line-height:1.9">${t}</p></div>`; };
+  msg('読みこんでいます…');
+  const q0 = new URLSearchParams(location.search);
+  // このパソコンの中で試すときだけ（本物のLINEは使わない）
+  const test = q0.get('line') === 'test' && /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  try {
+    if (test) window.liff = { init: async () => {}, isLoggedIn: () => true, getIDToken: () => 'test.' + (q0.get('u') || 'Utest') + '.x', login() {} };
+    else await loadScript('https://static.line-scdn.net/liff/edge/2/sdk.js');
+    if (q0.has('dev')) sessionStorage.setItem('kai-dev', '1');
+    await liff.init({ liffId: sessionStorage.getItem('kai-dev') ? LIFF.dev : LIFF.prod });
+    if (!liff.isLoggedIn()) { liff.login({ redirectUri: location.href }); return; }
+  } catch (e) { return msg('LINEにつながりませんでした。LINEのアプリの中で、もう一度開いてください。'); }
+  const claim = new URLSearchParams(location.search).get('c');
+  let first = true, note = '';
+  const load = async () => {
+    const idToken = liff.getIDToken();
+    if (!idToken) throw new Error('line');
+    const body = claim && first ? { type: 'm_claim', token: claim, idToken } : { type: 'm_mine', idToken };
+    const r = await (await fetch(test ? '/exec' : GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) })).json();
+    if (claim && first) {
+      first = false;
+      if (r.ok && r.claimed) note = '回数券がLINEに入りました';
+      else if (!r.ok && r.error !== 'line') { note = { expired: 'このQRコードは期限が切れています。お店で新しいQRコードを出してもらってください。', used: 'このQRコードは、もう使われています。お店で新しいQRコードを出してもらってください。' }[r.error] || 'このQRコードの回数券が見つかりませんでした。お店にお声がけください。'; return load(); }
+    }
+    if (!r.ok) throw new Error(r.error || 'error');
+    db = { customers: r.customers || [], tickets: r.tickets || [], fakeToday: '' };
+  };
+  try { await load(); }
+  catch (e) { return msg(e.message === 'line' ? 'LINEの確認ができませんでした。いったん閉じて、もう一度開いてください。' : 'お店の記録につながりませんでした。電波を確かめて、もう一度開いてください。'); }
+  renderLine(note);
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    try { await load(); renderLine(); } catch (e) {}
+  });
+}
+function renderLine(note) {
+  const t = pOpen && db.tickets.find(x => x.id === pOpen);
+  if (!t) pOpen = null;
+  const body = !db.customers.length ? phoneWelcome()
+    : t ? phoneHTML(t.cid, t.id) : db.customers.map(c => phoneHTML(c.id)).join('<hr class="psep">');
+  $('ppage').innerHTML = `<div class="pbar"><b>米ぬか酵素浴 田</b></div>${note ? `<div class="ptry" style="background:#e7f8ee;color:#05612e;font-size:15px;padding:10px">${note}</div>` : ''}<div class="pbody">${body}</div>`;
+  bindPhone($('ppage'), id => { pOpen = id; renderLine(); $('ppage').scrollTop = 0; window.scrollTo(0, 0); });
+}
+
+// ===== お試し版：受け取り用のQRコード（お店のパソコンに出して、お客様のスマホで読む） =====
+function claimBox(token, head, body = '') {
+  const box = openBox(`<div style="text-align:center"><p style="font-size:20px;line-height:1.6;margin:0 0 6px">${head}</p>
+    <div class="claimqr">${qrSVG(claimURL(token))}</div>
+    <p style="font-size:17px;font-weight:700;margin:8px 0 2px">お客様のスマホのカメラで、このQRコードを読んでもらってください</p>
+    <p class="note" id="clst">読み取ると、お客様のスマホに回数券が入ります。</p>
+    ${body ? `<p class="note">${body}</p>` : ''}<button class="big" id="ok">閉じる</button></div>`);
+  box.querySelector('#ok').onclick = closeBox;
+  box.dataset.claim = token;
+}
+
+// ===== お試し版：お客様のQRコードを読む（読めないときは受付番号） =====
+let scanStop = null;
+function findByScan(text) {
+  const v = String(text).trim();
+  if (v.startsWith('DEN:')) return db.tickets.find(t => t.id === v.slice(4) && !t.voided);
+  return db.tickets.find(t => !t.voided && codeOf(t) === v.replace(/\D/g, ''));
+}
+function openScanned(t) {
+  if (scanStop) scanStop();
+  closeBox();
+  selected = t.cid; $('q').value = ''; render();
+  if (state(t) === 'ok') acts.use({ dataset: { id: t.id } });
+  else toast(state(t) === 'expired' ? 'この券は期限が切れています' : 'この券は残りがありません');
+}
+
+// ===== お試し版：お客様のスマホのページ =====
+const MYKEY = 'den-kaisuken-otameshi-my-cid';
+let pOpen = null, pSeen = {};
+function renderPage(anim) {
+  const cid = localStorage.getItem(MYKEY);
+  const has = db.customers.some(c => c.id === cid);
+  if (pOpen && !db.tickets.some(t => t.id === pOpen && t.cid === cid && !t.voided)) pOpen = null;
+  $('ppage').innerHTML = `<div class="pbar"><b>米ぬか酵素浴 田</b></div>
+    <div class="ptry">お試し版です（本番では、お店のLINEの中に出ます）</div>
+    <div class="pbody">${has ? phoneHTML(cid, pOpen, anim) : phoneWelcome()}</div>`;
+  bindPhone($('ppage'), id => { pOpen = id; renderPage(); $('ppage').querySelector('.pbody').scrollTop = 0; });
+}
+function seenUses() { const m = {}; db.tickets.forEach(t => { m[t.id] = usesOf(t).length; }); return m; }
+async function startPhone() {
+  document.querySelector('.screen').hidden = true; $('ppage').hidden = false;
+  document.title = '回数券｜米ぬか酵素浴 田';
+  const q = new URLSearchParams(location.search), token = q.get('claim');
+  if (token) {
+    try {
+      const j = await (await fetch('/api/claim?t=' + encodeURIComponent(token), { method: 'POST' })).json();
+      if (j.ok) { localStorage.setItem(MYKEY, j.cid); toast(`回数券を受け取りました${j.count > 1 ? `（${j.count}枚）` : ''}`, 4000); }
+      else toast('このQRコードの回数券が見つかりませんでした');
+    } catch (e) { toast('お店のパソコンにつながりませんでした'); }
+    history.replaceState(null, '', '?phone=1');
+    await pull();
+  }
+  pSeen = seenUses(); renderPage();
+  setInterval(async () => {
+    if (!(await pull())) return;
+    const now = seenUses(), cid = localStorage.getItem(MYKEY), anim = {};
+    let hit = null;
+    db.tickets.forEach(t => { if (t.cid === cid && now[t.id] > (pSeen[t.id] || 0)) { anim[t.id] = now[t.id] - (pSeen[t.id] || 0); hit = t; } });
+    pSeen = now;
+    if (hit) { pOpen = hit.id; renderPage(anim); $('ppage').querySelector('.pbody').scrollTop = 0; toast(`スタンプが押されました（残り${remain(hit)}回）`, 4000); }
+    else renderPage();
+  }, 2500);
+}
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (el && acts[el.dataset.act]) acts[el.dataset.act](el);
+});
+$('q').addEventListener('input', renderList);
+(async () => {
+  if (LINE_MODE) return startLine();
+  if (SHEET) { // 本番：まずiPadの写しを出し、スプレッドシートから新しい記録を取ってくる
+    $('practice').hidden = true; document.querySelector('header h1').hidden = true; $('setbtn').hidden = true;
+    render();
+    if (await pullSheet()) render();
+    push();
+    setInterval(async () => { if ($('veil').hidden && !syncing && await pullSheet()) render(); }, 120000);
+    window.addEventListener('online', push);
+    return;
+  }
+  if (!HOST) try {
+    const info = await (await fetch('/api/info')).json();
+    const j = await (await fetch('/api/db')).json();
+    SERVER = true; LAN = `${info.ip}:${info.port}`; ver = j.ver; db = j.db;
+  } catch (e) { /* 練習用（このiPadの中だけ） */ }
+  if (new URLSearchParams(location.search).has('phone')) {
+    if (!SERVER) { document.body.innerHTML = '<p style="padding:30px">お店のパソコンにつながりません。お店のパソコンと同じWi-Fiにつないでから、開き直してください。</p>'; return; }
+    return startPhone();
+  }
+  if (HOST) { $('practice').hidden = true; document.querySelector('header h1').hidden = true; }
+  if (SERVER) {
+    $('practice').textContent = `お試し版です。このパソコンと、同じWi-Fiのスマホで同じ記録を見ます（本物の売上・LINEには届きません）`;
+    setInterval(async () => {
+      if (!$('veil').hidden) { // 受け取り用のQRを出している間は、受け取ったかどうかだけ見る
+        const box = $('boxwrap').firstElementChild;
+        if (box && box.dataset.claim && await pull()) {
+          render();
+          const got = db.tickets.filter(t => t.claim === box.dataset.claim && t.claimed).length;
+          if (got) { box.querySelector('#clst').innerHTML = '<b style="color:var(--green);font-size:18px">お客様のスマホで受け取りました ✓</b>'; delete box.dataset.claim; }
+        }
+        return;
+      }
+      if (await pull()) render();
+    }, 2500);
+  }
+  render();
+})();
+</script>
+</body>
+</html>
