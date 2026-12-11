@@ -1048,6 +1048,7 @@ function phoneHTML(cid, tid, anim = {}) {
 function phoneWelcome() {
   return `<h3>お持ちの回数券はありません</h3>
     <p class="note">回数券は、受付でお求めいただけます。お求めのときに出るQRコードを、このスマホのカメラで読むと、ここに回数券が入ります。</p>
+    <p class="note">紙の回数券をお持ちの方は、ご来店のときに受付でお伝えください。残りの回数を、こちらに移します。</p>
     <div style="font-weight:700;margin:16px 0 4px">回数券のご案内</div>
     ${TYPES.map(t => `<div class="menu"><span>${fullName(t)}（${t.count}回）<br><small>有効期限：ご購入日から${termText(t)}</small></span><b>${priceText(t)}</b></div>`).join('')}`;
 }
