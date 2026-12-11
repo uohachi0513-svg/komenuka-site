@@ -249,15 +249,17 @@ const TYPES = [
   { key: 'first', name: 'ファーストチケット', short: 'ファースト', count: 5, months: 5, price: 19800, once: true },
   { key: 'k5', name: '5回券', short: '5回券', count: 5, months: 5, price: 22500 },
   { key: 'k10', name: '10回券', short: '10回券', count: 10, months: 12, price: 40000 },
+  // 20回券は今は売っていない。紙の券から移すときだけ選べる（12/11 デンちゃん：有効期限はご購入日から1年）
+  { key: 'k20', name: '20回券', short: '20回券', count: 20, months: 12, price: null, retired: true },
   // マスターV3も、有効期限は買った日から（12/9 デンちゃん：先に買うだけの方も、買った日から期限が始まる）
   { key: 'v3_3', menu: 'マスターV3', name: '3回券', short: 'V3 3回券', count: 3, months: 3, price: 4800 },
   { key: 'v3_7', menu: 'マスターV3', name: '7回券', short: 'V3 7回券', count: 7, months: 6, price: 10990 },
   { key: 'v3_10', menu: 'マスターV3', name: '10回券', short: 'V3 10回券', count: 10, months: 12, price: 15500 },
 ];
 const fullName = ty => `${ty.menu || '酵素浴'} ${ty.name}`;
-const priceText = ty => ty.price ? yen(ty.price) : '値段は未定';
+const priceText = ty => ty.price ? yen(ty.price) : ty.retired ? '今は販売していない券' : '値段は未定';
 const termText = ty => ty.months === 12 ? '1年' : ty.months + 'ヶ月';
-// 回数券の絵。座標は絵の左上からのピクセル（10回券：表 1126×672、裏 1126×670／5回券：表 1127×680、裏 1127×672／ファーストチケット：表 1115×688、裏 1115×684／マスターV3 3回券・7回券・10回券：表 1115×688、裏 1115×683）
+// 回数券の絵。座標は絵の左上からのピクセル（20回券：表 1139×679、裏 1139×681／10回券：表 1126×672、裏 1126×670／5回券：表 1127×680、裏 1127×672／ファーストチケット：表 1115×688、裏 1115×684／マスターV3 3回券・7回券・10回券：表 1115×688、裏 1115×683）
 const ART = {
   k10: {
     omote: 'img/10kai_omote.webp', ura: 'img/10kai_ura.webp', w: 1126, hOmote: 672, hUra: 670,
@@ -292,6 +294,13 @@ const ART = {
     seal: [977, 574],
     cols: [47, 252.5, 455, 659, 861.5, 1066], rows: [129, 206.5, 283],
     name: [298, 474.5],
+  },
+  k20: { // 20回券（今は売っていない・紙から移す方だけ）：裏の枠は5つ×2段が2組。組のあいだのすき間は枠にしない
+    omote: 'img/20kai_omote.webp', ura: 'img/20kai_ura.webp', w: 1139, hOmote: 679, hUra: 681,
+    date: { y: 924, m: 987, d: 1055.5, buyRow: 345, expRow: 402 },
+    seal: [1009.5, 566.5],
+    cols: [30, 251, 464.5, 677.5, 889, 1107.5], bands: [[170, 278], [278, 380], [407, 515.5], [515.5, 619.5]],
+    name: [300, 110],
   },
   k5: {
     omote: 'img/5kai_omote.webp', ura: 'img/5kai_ura.webp', w: 1127, hOmote: 680, hUra: 672,
@@ -604,9 +613,10 @@ function artUra(t, name, animateLast) { // animateLast：最後の何個をポ�
   const a = ART[t.type]; if (!a) return '';
   const W = a.w, H = a.hUra, ty = typeOf(t);
   const cells = [];
-  for (let r = 0; r < a.rows.length - 1; r++) for (let c = 0; c < a.cols.length - 1; c++)
-    cells.push([(a.cols[c] + a.cols[c + 1]) / 2, (a.rows[r] + a.rows[r + 1]) / 2]);
-  const cw = Math.min(...a.cols.slice(1).map((x, i) => x - a.cols[i])), ch = Math.min(...a.rows.slice(1).map((y, i) => y - a.rows[i]));
+  const bands = a.bands || a.rows.slice(1).map((y, i) => [a.rows[i], y]); // 枠の段（上と下）。20回券は段の組のあいだにすき間がある
+  for (const [y0, y1] of bands) for (let c = 0; c < a.cols.length - 1; c++)
+    cells.push([(a.cols[c] + a.cols[c + 1]) / 2, (y0 + y1) / 2]);
+  const cw = Math.min(...a.cols.slice(1).map((x, i) => x - a.cols[i])), ch = Math.min(...bands.map(([y0, y1]) => y1 - y0));
   const sz = (Math.min(cw, ch) * 0.96 / W * 100).toFixed(2); // 枠ぎりぎりまで大きく
   const before = ty.count - t.start; // 紙の券で使った回数
   const us = usesOf(t);
@@ -667,7 +677,7 @@ const acts = {
     }
     let pick = null, qty = 1;
     const box = openBox(`<h2>${esc(c.name)} 様に回数券を売る</h2>
-      <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b>${priceText(t)}・有効期限：${termText(t)}</button>`).join('')}</div>
+      <div class="types">${TYPES.filter(t => !t.retired).map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b>${priceText(t)}・有効期限：${termText(t)}</button>`).join('')}</div>
       <div id="qtyw" style="display:none"><label class="lbl">何枚ですか</label>
         <div class="ppl" id="qty">${[1, 2, 3].map(k => `<button data-n="${k}">${k}枚</button>`).join('')}</div></div>
       <div ${HOST ? 'hidden' : ''}><label class="lbl">買った日</label>
@@ -1050,7 +1060,7 @@ function phoneWelcome() {
     <p class="note">回数券は、受付でお求めいただけます。お求めのときに出るQRコードを、このスマホのカメラで読むと、ここに回数券が入ります。</p>
     <p class="note">紙の回数券をお持ちの方は、ご来店のときに受付でお伝えください。残りの回数を、こちらに移します。</p>
     <div style="font-weight:700;margin:16px 0 4px">回数券のご案内</div>
-    ${TYPES.map(t => `<div class="menu"><span>${fullName(t)}（${t.count}回）<br><small>有効期限：ご購入日から${termText(t)}</small></span><b>${priceText(t)}</b></div>`).join('')}`;
+    ${TYPES.filter(t => !t.retired).map(t => `<div class="menu"><span>${fullName(t)}（${t.count}回）<br><small>有効期限：ご購入日から${termText(t)}</small></span><b>${priceText(t)}</b></div>`).join('')}`;
 }
 function bindPhone(root, go) {
   root.querySelectorAll('[data-p]').forEach(b => b.onclick = () => go(b.dataset.p));
