@@ -1024,7 +1024,7 @@ function phoneHTML(cid, tid, anim = {}) {
         ${ART[t.type] ? `<div style="margin-top:10px">${artOmote(t)}</div>` : ''}</button>`;
     };
     return `<p class="shop">${esc(c.name)} 様</p><h3>お持ちの回数券</h3>
-      ${live.length ? live.map(pc).join('') : '<p class="note">今お使いいただける回数券はありません。</p>'}
+      ${live.length ? live.map(pc).join('') : '<p class="note">今お使いいただける回数券はありません。</p><p class="note">紙の回数券をお持ちの方は、ご来店のときに受付でお伝えください。残りの回数を、こちらに移します。</p>'}
       ${old.length ? `<p class="note" style="margin-top:18px">使い終わった券・期限が切れた券</p>${old.map(pc).join('')}` : ''}`;
   }
   const t = db.tickets.find(x => x.id === tid);
