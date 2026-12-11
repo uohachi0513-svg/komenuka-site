@@ -108,6 +108,12 @@
   button:disabled { opacity: .45; }
   .todayok { display: inline-block; margin-left: 6px; background: var(--green); color: #fff; font-size: 12px; border-radius: 6px; padding: 1px 6px; vertical-align: 2px; }
   .usedtoday { color: var(--green); font-weight: 700; font-size: 14px; margin: 4px 0; }
+  .pkeep { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 700; border-radius: 10px; padding: 6px 10px; margin: 6px 0; }
+  .pkeep.customer { background: #fff4dc; color: #8a5a00; }
+  .pkeep.shop { background: #e8f3ea; color: var(--green); }
+  .pkeep.none { background: #f6ece9; color: #a33; }
+  .kp button { font-size: 18px; }
+  .pkuse { background: #fff4dc; color: #8a5a00; font-weight: 700; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
   .chk { display: flex; justify-content: space-between; align-items: center; gap: 10px; border-bottom: 1px solid var(--line); padding: 10px 2px; }
   .chk small { color: var(--sub); }
   .chk.ok { background: #f1f7f0; }
@@ -363,7 +369,7 @@ function viewOf(t) {
   const c = db.customers.find(x => x.id === t.cid), ty = typeOf(t);
   const st = { ok: '使える', used: '使い終わり', expired: '期限切れ', void: '取り消し' }[state(t)];
   return [c ? c.name : '', ty ? fullName(ty) : t.type, t.bought, t.expires || '', String(t.start), String(remain(t)),
-    [...(t.paperDates || []).map(d => '紙' + d.slice(5).replace('-', '/')), ...usesOf(t).map(u => u.date.slice(5).replace('-', '/'))].join(' '), codeOf(t), st + (t.source === 'paper' ? '（紙から）' : ''), t.sale || ''];
+    [...(t.paperDates || []).map(d => '紙' + d.slice(5).replace('-', '/')), ...usesOf(t).map(u => u.date.slice(5).replace('-', '/'))].join(' '), codeOf(t), st + (t.source === 'paper' ? `（紙から${t.paperKept === 'customer' ? '・紙はお客様がお持ち' : t.paperKept === 'shop' ? '・紙はお店でお預かり' : ''}）` : ''), t.sale || ''];
 }
 async function push() {
   if (!SHEET) return;
@@ -553,6 +559,15 @@ function histRows(t, forShop) {
   return rows.join('');
 }
 
+// 紙から移した券：紙の券をお返ししたか、お預かりしたか（あとで紙を忘れた・二重に押した、のときに分かるように）
+function paperKeepLine(t) {
+  if (t.source !== 'paper' || t.voided) return '';
+  const txt = t.paperKept === 'customer' ? `紙の券：お客様にお返ししています（${jp(t.paperKeptAt || t.moved)}）`
+    : t.paperKept === 'shop' ? `紙の券：お店でお預かりしています（${jp(t.paperKeptAt || t.moved)}・デジタルに完全移行）`
+    : '紙の券：お返ししたか、お預かりしたか、まだ記録していません';
+  return `<div class="pkeep ${t.paperKept || 'none'}"><span>${txt}</span><button class="mini" data-act="paperKeep" data-id="${t.id}">${t.paperKept ? '変える' : '記録する'}</button></div>`;
+}
+
 function card(t) {
   const st = state(t), ty = typeOf(t);
   const btn = st === 'ok'
@@ -562,6 +577,7 @@ function card(t) {
     <div class="nm">${fullName(ty)}${nthOf(t) ? `<span class="nth">${nthOf(t)}</span>` : ''}<small>${ty.count}回・${priceText(ty)}</small></div>
     <div class="left2">残り <b>${remain(t)}</b> 回</div>
     ${expLine(t)}
+    ${paperKeepLine(t)}
     ${(() => { const td = usesOf(t).filter(u => u.date === today()); return td.length ? `<div class="usedtoday">✓ 今日は ${usedText(td.map(u => ({ u })))} 使いました</div>` : ''; })()}
     ${SERVER && t.claim && !t.voided ? (t.claimed ? `<div class="claimst">スマホで受け取り済み（受付番号 ${codeOf(t)}）</div>`
       : `<div class="claimst wait">まだスマホで受け取っていません</div><button class="mini" data-act="claimQR" data-id="${t.id}">受け取り用のQRを出す</button>`) : ''}
@@ -759,11 +775,24 @@ const acts = {
 
   paperDates(el) { paperDatesBox(db.tickets.find(x => x.id === el.dataset.id)); },
 
+  paperKeep(el) { // 紙の券をお返ししたか、お預かりしたかを記録しなおす（あとで紙の券を持ってこられたときなど）
+    const t = db.tickets.find(x => x.id === el.dataset.id), c = db.customers.find(x => x.id === t.cid);
+    const box = openBox(`<h2>紙の券は、今どちらにありますか</h2>
+      <p class="note">${esc(c.name)} 様の${fullName(typeOf(t))}（${jp(t.moved)} にデジタルへ移したもの）</p>
+      <div class="ppl kp"><button data-v="customer"${t.paperKept === 'customer' ? ' class="on"' : ''}>お客様がお持ち</button><button data-v="shop"${t.paperKept === 'shop' ? ' class="on"' : ''}>お店でお預かり</button></div>
+      <div class="two" style="margin-top:16px"><button class="gray" id="no">やめる</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelectorAll('.kp button').forEach(b => b.onclick = () => {
+      if (t.paperKept !== b.dataset.v) { t.paperKept = b.dataset.v; t.paperKeptAt = today(); save(); render(); }
+      closeBox();
+    });
+  },
+
   paper() {
     const c = db.customers.find(x => x.id === selected);
-    let pick = null, left = null; // 残り回数は、入れるまで空のまま（入れ忘れて「1回」のまま移さないように）
+    let pick = null, left = null, kept = null; // 残り回数は、入れるまで空のまま（入れ忘れて「1回」のまま移さないように）
     const box = openBox(`<h2>紙の回数券を移す</h2>
-      <p class="note">紙の回数券をお持ちの方の、今の残り回数を入れます。紙の券はお預かりするか、移したしるしを付けてください。</p>
+      <p class="note">紙の回数券をお持ちの方の、今の残り回数を入れます。</p>
       <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b></button>`).join('')}</div>
       <label class="lbl">紙の券を買った日</label>
       <input class="field" type="date" id="bd" value="">
@@ -771,6 +800,8 @@ const acts = {
       <label class="lbl">今の残り回数（今日使う分は、まだ引かない）</label>
       <div class="stepper"><button id="mn">−</button><input class="field" id="lvi" type="number" inputmode="numeric" min="1" placeholder="回数" style="width:110px;text-align:center;font-size:24px;font-weight:700"><b>回</b><button id="pl">＋</button></div>
       <p class="note" id="usedn"></p>
+      <label class="lbl">紙の券は</label>
+      <div class="ppl kp"><button data-v="customer">お客様にお返しする</button><button data-v="shop">お店でお預かりする</button></div>
       <p class="err" id="er"></p>
       <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">移す</button></div>`);
     const t = () => TYPES.find(x => x.key === pick);
@@ -793,6 +824,7 @@ const acts = {
     box.querySelector('#pl').onclick = () => { left = left == null ? 1 : Math.min(mx(), left + 1); show(); };
     box.querySelector('#lvi').oninput = e => { const v = parseInt(e.target.value, 10); left = v >= 1 ? Math.min(v, mx()) : null; box.querySelector('#er').textContent = ''; show(); };
     box.querySelector('#lvi').onblur = show;
+    box.querySelectorAll('.kp button').forEach(b => b.onclick = () => { kept = b.dataset.v; box.querySelectorAll('.kp button').forEach(x => x.classList.toggle('on', x === b)); box.querySelector('#er').textContent = ''; });
     box.querySelector('#no').onclick = closeBox;
     box.querySelector('#ok').onclick = () => {
       const bd = box.querySelector('#bd').value;
@@ -800,7 +832,8 @@ const acts = {
       if (!bd) { box.querySelector('#er').textContent = '紙の券を買った日を入れてください'; return; }
       if (bd > today()) { box.querySelector('#er').textContent = '買った日が、今日より後になっています'; return; }
       if (left == null) { box.querySelector('#er').textContent = '今の残り回数を入れてください'; return; }
-      const nt = { id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), code: newCode(), voided: false, uses: [] };
+      if (!kept) { box.querySelector('#er').textContent = '紙の券を、お返しするかお預かりするかを選んでください'; return; }
+      const nt = { id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), paperKept: kept, paperKeptAt: today(), code: newCode(), voided: false, uses: [] };
       db.tickets.push(nt);
       save(); render(); closeBox();
       const toLine = SHEET && !lineLinked[c.id] ? () => lineLinkBox(c) : null; // 紙から移したら、そのままお客様のLINEにも入れる
@@ -817,6 +850,7 @@ const acts = {
     const box = openBox(`<h2>回数券を使います</h2>
       <div class="confirm">${esc(c.name)} 様<br>${fullName(typeOf(t))}<br>残り <span class="arrow" id="ar"></span></div>
       <div class="dup" id="dup" hidden></div>
+      ${t.source === 'paper' && t.paperKept === 'customer' ? `<p class="pkuse">この方は、紙の券もお持ちです（${jp(t.moved)} にデジタルへ移して、紙の券はお返ししています）。</p>` : ''}
       ${max > 1 ? `<label class="lbl">何人分使いますか</label><div class="ppl">${[1, 2, 3].slice(0, max).map(k => `<button data-n="${k}">${k}人</button>`).join('')}</div>
         <p class="note">ご家族で一緒に来られたときは、人数分を選びます。</p>` : ''}
       <label class="lbl">使った日</label>
