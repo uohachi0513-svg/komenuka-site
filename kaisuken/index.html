@@ -149,6 +149,13 @@
   .expbox .s { font-size: 15px; font-weight: 700; margin-top: 2px; }
   .expbox .s.warn { color: #b8342a; }
   .expbox.over { border-color: #9a8f80; }
+  /* 期限が近い券のお知らせ（お客様の画面のいちばん上） */
+  .remind { background: #fdecea; border: 2.5px solid #b8342a; border-radius: 12px; padding: 12px 14px; margin: 8px 0 14px; color: #2d241a; }
+  .remind .rt { color: #b8342a; font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+  .remind .ri { font-size: 15px; line-height: 1.6; padding: 6px 0; border-top: 1px dashed #e3b1ab; }
+  .remind .ri em { font-style: normal; color: #b8342a; font-size: 19px; font-weight: 800; margin-left: 2px; }
+  .remind .ri small { margin-left: 4px; }
+  .remind .rn { font-size: 13px; margin-top: 6px; }
   .expbox.over .l { background: #9a8f80; }
   .expbox.over .v { color: #6e6457; text-decoration: line-through; }
   .pc .row2 .expbox { margin: 6px 0 0; }
@@ -1108,7 +1115,13 @@ function phoneHTML(cid, tid, anim = {}) {
         <div class="row2"><div class="n">残り <b>${remain(t)}</b> 回</div>${expBox(t)}</div>
         ${ART[t.type] ? `<div style="margin-top:10px">${artOmote(t)}</div>` : ''}</button>`;
     };
-    return `<p class="shop">${esc(c.name)} 様</p><h3>お持ちの回数券</h3>
+    // 期限まで30日を切った券（残りがあるもの）は、開いてすぐ目に入るよう、いちばん上にお知らせを出す
+    const soon = live.filter(t => daysLeft(t) < SOON_DAYS);
+    const remind = soon.length ? `<div class="remind"><div class="rt">有効期限が近い回数券があります</div>${soon.map(t => {
+      const dl = daysLeft(t), { y, m, d } = parts(expOf(t));
+      return `<div class="ri"><b>${fullName(typeOf(t))}</b>${nthOf(t) ? `<span class="nth">${nthOf(t)}</span>` : ''}<br>残り${remain(t)}回・${dl === 0 ? '<em>今日が期限です</em>' : `期限まで<em>あと${dl}日</em>`}<small>（${y}年${m}月${d}日まで）</small></div>`;
+    }).join('')}<div class="rn">期限を過ぎると、残りの回数はお使いいただけなくなります。期限までのご来店を、お待ちしています。</div></div>` : '';
+    return `<p class="shop">${esc(c.name)} 様</p>${remind}<h3>お持ちの回数券</h3>
       ${live.length ? live.map(pc).join('') : '<p class="note">今お使いいただける回数券はありません。</p><p class="note">紙の回数券をお持ちの方は、ご来店のときに受付でお伝えください。残りの回数を、こちらに移します。</p>'}
       ${old.length ? `<p class="note" style="margin-top:18px">使い終わった券・期限が切れた券</p>${old.map(pc).join('')}` : ''}`;
   }
