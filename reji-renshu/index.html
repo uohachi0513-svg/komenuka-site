@@ -32,6 +32,9 @@
   .screen { height: 100dvh; display: flex; flex-direction: column;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
   .practice { background: #f3c95b; text-align: center; font-weight: 700; padding: 6px 10px; font-size: 15px; }
+  /* あとから入れているとき（今日ではない日の売上） */
+  .pastbar { background: var(--red); color: #fff; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 7px 12px; font-weight: 700; font-size: 18px; }
+  .pastbar button { border: 0; border-radius: 9px; background: #fff; color: var(--red); font-weight: 700; font-size: 16px; padding: 8px 14px; white-space: nowrap; }
   header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
   header h1 { font-size: 19px; margin: 0; white-space: nowrap; }
   .sync { font-size: 14px; color: var(--sub); margin-right: auto; }
@@ -117,6 +120,8 @@
 
   .daynav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
   .daynav b { font-size: 19px; }
+  .daypick { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .daypick input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 9px 12px; font-size: 17px; }
   .daytotal { background: var(--soft); border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; }
   .daytotal .disp:last-child { border-bottom: 0; }
   .sale { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 11px 2px; }
@@ -200,6 +205,7 @@
 <body>
 <div class="screen">
   <div class="practice" id="practice" hidden>練習用です（スプレッドシートには送りません）</div>
+  <div class="pastbar" id="pastbar" hidden><span id="pastText"></span><button id="pastDay">日付を変える</button><button id="pastEnd">今日にもどる</button></div>
   <header>
     <h1>田 レジ</h1>
     <div class="tabs" id="tabs" hidden><button class="on" data-tab="reji">レジ</button><button data-tab="kai">回数券<span class="badge" id="kaiBadge" hidden></span></button></div>
@@ -323,6 +329,7 @@ const isUseItem = it => /回数券を使う/.test(it.name);
 let pending = load(KEY_PEND, []);
 let sales = load(KEY_SALES, []);
 let cart = [];
+let past = null; // あとから入れる日（'2026-12-01' の形）。null は今日。開き直すと今日にもどる
 let group = null; // 開いている分類。null は最初の画面
 let sending = false;
 let sendError = '';
@@ -380,7 +387,7 @@ function renderCart() {
     : '<div class="empty">左のボタンを押すと<br>ここに入ります</div>';
   $('total').textContent = yen(total);
   $('pay').disabled = !cart.length || total < 0;
-  $('pay').textContent = total < 0 ? '割引が多すぎます' : 'お会計へ';
+  $('pay').textContent = total < 0 ? '割引が多すぎます' : past ? `${dayName(past)}の売上に入れる` : 'お会計へ';
   $('clear').hidden = !cart.length;
 }
 
@@ -391,6 +398,7 @@ $('items').addEventListener('click', e => {
   const b = e.target.closest('.item');
   if (!b) return;
   const it = conf.items[b.dataset.i];
+  if (past && isUseItem(it)) return openBox(`<h2>回数券を使った分は、入れなくて大丈夫です</h2><p class="note">0円なので、売上の合計は変わりません。</p><button class="big" onclick="closeBox()">わかりました</button>`);
   if (KAISUKEN && isUseItem(it)) return showTab('kai'); // 回数券を使うのは、回数券の画面で（レジの記録は自動で入る）
   if (it.price === null) askPrice(it);
   else addLine(it, it.price);
@@ -443,7 +451,7 @@ function askPrice(it) {
 $('pay').addEventListener('click', () => {
   const total = sumOf(cart);
   if (total === 0) return confirmZero();
-  const box = openBox(`<h2>お支払い方法</h2><div class="sum">${yen(total)}</div>
+  const box = openBox(`<h2>${past ? dayName(past) + 'の売上：' : ''}お支払い方法</h2><div class="sum">${yen(total)}</div>
     <div class="methods">${conf.methods.map((m, i) => `<button data-m="${i}">${esc(m)}</button>`).join('')}</div>
     <button class="text" data-a="close">もどる</button>`);
   box.addEventListener('click', e => {
@@ -451,7 +459,8 @@ $('pay').addEventListener('click', () => {
     if (!b) return;
     if (b.dataset.a) return closeBox();
     const m = conf.methods[b.dataset.m];
-    if (m === '現金') cashBox(total);
+    if (past) finish(m, null); // あとから入れるときは、お預かりとおつりを聞かない
+    else if (m === '現金') cashBox(total);
     else confirmPay(total, m);
   });
 });
@@ -511,9 +520,9 @@ function finish(method, got) {
   const d = new Date();
   const total = sumOf(cart);
   const sale = {
-    id: `${ymd(d).replace(/-/g, '')}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${Math.random().toString(36).slice(2, 6)}`,
-    date: ymd(d), time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-    lines: cart, total, method, got, voided: false, sent: false, voidSent: false,
+    id: `${(past || ymd(d)).replace(/-/g, '')}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}-${Math.random().toString(36).slice(2, 6)}`,
+    date: past || ymd(d), time: past ? '00:00' : `${pad(d.getHours())}:${pad(d.getMinutes())}`, // あとから入れた会計は 00:00
+    lines: cart, total, method, got, voided: false, sent: false, voidSent: false, ...(past ? { past: true } : {}),
   };
   sales.push(sale);
   try { saveSales(); } catch (err) {
@@ -521,12 +530,20 @@ function finish(method, got) {
     openBox(`<h2>記録できませんでした</h2><p class="note">iPadの空きが足りないようです。この会計は紙に書いておき、Claudeに相談してください。</p><button class="gray" onclick="closeBox()">閉じる</button>`);
     return;
   }
-  const tix = KAISUKEN ? cart.filter(l => TICKET_KEYS[l.name] && l.qty > 0) : [];
+  const tix = KAISUKEN && !past ? cart.filter(l => TICKET_KEYS[l.name] && l.qty > 0) : [];
   tix.forEach((l, i) => pending.push({ id: `${sale.id}-${i}`, sale: sale.id, key: TICKET_KEYS[l.name], qty: l.qty, cid: l.for || null }));
   if (tix.length) savePend();
   cart = [];
   renderCart();
   openGroup(null);
+  if (past) {
+    const day = sales.filter(s => s.date === past && !s.voided);
+    const pb = openBox(`<div class="done"><h2>${dayName(past)}の売上に記録しました</h2><div>${esc(method)}　${yen(total)}</div>
+      <p class="note" style="margin:18px 0 24px">このiPadで入れた${dayName(past)}の分：会計 ${day.length}件・${yen(day.reduce((a, s) => a + s.total, 0))}</p>
+      <button class="big" id="nx">続けて入れる</button></div>`);
+    pb.querySelector('#nx').onclick = closeBox;
+    return flush();
+  }
   const box = openBox(`<div class="done"><h2>記録しました</h2><div>${esc(method)}　${yen(total)}</div>
     ${got !== null ? `<p style="margin:18px 0 0">おつり</p><div class="chg">${yen(got - total)}</div>` : '<div style="height:24px"></div>'}
     ${tix.length ? '<button class="big" id="nx">次へ：回数券をお渡しする</button>' : '<button class="big" id="nx">次のお会計へ</button>'}</div>`);
@@ -535,7 +552,28 @@ function finish(method, got) {
 }
 
 /* ── 今日の売上 ── */
-$('openDay').addEventListener('click', () => dayBox(ymd(new Date())));
+$('openDay').addEventListener('click', () => dayBox(past || ymd(new Date())));
+
+/* ── あとから入れる（今日より前の日の売上） ── */
+function dayName(date) {
+  const [y, m, d] = date.split('-').map(Number);
+  return `${m}月${d}日（${'日月火水木金土'[new Date(y, m - 1, d).getDay()]}）`;
+}
+// date が今日か null なら、ふだんのレジにもどる
+function setPast(date) {
+  const to = date && date < ymd(new Date()) ? date : null;
+  if (cart.length && to !== past) {
+    openBox(`<h2>入れかけの品目があります</h2><p class="note">先にお会計をすませるか、「全部消す」を押してから、もう一度押してください。</p><button class="big" onclick="closeBox()">わかりました</button>`);
+    return;
+  }
+  past = to;
+  $('pastbar').hidden = !past;
+  $('pastText').textContent = past ? `${dayName(past)}の売上を、あとから入れています` : '';
+  if (KAISUKEN) $('tabs').hidden = !!past; // 今日の回数券の記録と混ざらないようにする
+  closeBox(); openGroup(null); renderCart();
+}
+$('pastDay').addEventListener('click', () => dayBox(past));
+$('pastEnd').addEventListener('click', () => setPast(null));
 
 function dayBox(date) {
   const [y, m, d] = date.split('-').map(Number);
@@ -548,28 +586,32 @@ function dayBox(date) {
   const box = openBox(`
     <div class="daynav"><button class="mini" data-go="-1">前の日</button><b>${m}月${d}日（${week}）の売上</b>
       <button class="mini" data-go="1" ${date >= today ? 'style="visibility:hidden"' : ''}>次の日</button></div>
+    <div class="daypick"><span>日付を選ぶ</span><input type="date" id="dayPick" value="${date}" max="${today}"></div>
     <div class="daytotal">
       <div class="disp"><span>合計（会計 ${ok.length}件）</span><b>${yen(ok.reduce((a, s) => a + s.total, 0))}</b></div>
       ${Object.entries(by).map(([k, v]) => `<div class="disp"><span>${esc(k)}</span><span style="font-size:19px;font-weight:700">${yen(v)}</span></div>`).join('')}
     </div>
-    ${list.length ? list.slice().reverse().map(s => `<div class="sale ${s.voided ? 'void' : ''}"><span class="t">${s.time}</span>
+    ${list.length ? list.slice().reverse().map(s => `<div class="sale ${s.voided ? 'void' : ''}"><span class="t">${s.past ? 'あとから' : s.time}</span>
       <span class="w">${s.lines.map(l => esc(l.name) + (l.qty > 1 ? ' ×' + l.qty : '')).join('、')}<br><small>${esc(s.method)}</small></span>
       <span class="a">${yen(s.total)}</span>${s.voided ? '<span>取り消し済み</span>' : s.auto ? '<small style="color:var(--sub)">回数券の画面で<br>取り消せます</small>' : `<button class="mini red" data-void="${s.id}">取り消す</button>`}</div>`).join('')
       : '<p class="note" style="text-align:center">この日の記録はありません</p>'}
     <p class="note" style="margin-top:14px">このiPadで打った分だけが出ます。</p>
+    ${date < today ? `<button class="big" data-a="past" style="margin-bottom:10px">${m}月${d}日の売上を、あとから入れる</button>` : ''}
     <button class="gray" data-a="close">閉じる</button>`, true);
   box.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.dataset.go) dayBox(ymd(new Date(y, m - 1, d + Number(b.dataset.go))));
+    if (b.dataset.a === 'past') setPast(date);
+    else if (b.dataset.go) dayBox(ymd(new Date(y, m - 1, d + Number(b.dataset.go))));
     else if (b.dataset.void) voidBox(sales.find(s => s.id === b.dataset.void));
     else closeBox();
   });
+  $('dayPick').addEventListener('change', e => { const v = e.target.value; if (v) dayBox(v > today ? today : v); });
 }
 
 function voidBox(s) {
   const box = openBox(`<h2>この会計を取り消しますか</h2>
-    <p>${s.time}　${s.lines.map(l => esc(l.name) + (l.qty > 1 ? ' ×' + l.qty : '')).join('、')}</p>
+    <p>${s.past ? dayName(s.date) : s.time}　${s.lines.map(l => esc(l.name) + (l.qty > 1 ? ' ×' + l.qty : '')).join('、')}</p>
     <div class="sum">${yen(s.total)}</div>
     <p class="note">売上の合計から外れます。記録は「取消」として残ります。打ち直すときは、取り消したあとに新しく会計してください。</p>
     <div class="two"><button class="gray" data-a="close">もどる</button><button class="big" style="background:var(--red)" data-a="ok">取り消す</button></div>`);
@@ -581,7 +623,7 @@ function voidBox(s) {
       // まだお渡ししていない回数券は、お渡し待ちから外す。お渡し済みなら、回数券の画面でも取り消してもらう
       const had = pending.some(p => p.sale === s.id);
       pending = pending.filter(p => p.sale !== s.id); savePend();
-      if (!had && KAISUKEN && s.lines.some(l => TICKET_KEYS[l.name])) {
+      if (!had && !s.past && KAISUKEN && s.lines.some(l => TICKET_KEYS[l.name])) {
         openBox(`<h2>回数券も取り消してください</h2><p class="note">この会計の回数券は、もうお客様にお渡ししています。上の「回数券」で、そのお客様の券の「売ったのを取り消す」を押してください。</p><button class="big" onclick="closeBox()">わかりました</button>`);
         return;
       }
