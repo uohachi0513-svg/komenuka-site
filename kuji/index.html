@@ -181,6 +181,32 @@
   .dialog button { flex: 1; height: 46px; border-radius: 10px; border: 1px solid #999; background: #fff; font-size: 16px; font-family: inherit; cursor: pointer; }
   .dialog button.ok { background: #5b4a3a; color: #fff; border-color: #5b4a3a; }
   .dialog .err { color: #b3261e; font-size: 14px; min-height: 1.2em; margin: -6px 0 8px; }
+
+  /* iPadを縦にしたとき：画面の高さいっぱいまで大きく見せる（スマホと横向きは今まで通り） */
+  @media (orientation: portrait) and (min-width: 600px) {
+    .wrap { max-width: min(100vw, calc((100dvh - var(--under, 316px)) / 1.212)); padding-bottom: 0; }
+    .lineup { gap: 6px; }
+    .draw-area { position: relative; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); }
+    .wish { margin: 0 0 8px; }
+    .wish .big { font-size: 40px; }
+    .wish .small { font-size: 21px; margin-top: 2px; }
+    .draw-btn { height: 92px; font-size: 46px; }
+    .remain-btn { margin-top: 12px; font-size: 20px; padding: 8px 26px; }
+    .staff-link { position: absolute; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; }
+    .shake-box img { width: 300px; border-radius: 28px; }
+    .shake-box p { font-size: 34px; }
+    .result { width: min(88vw, 680px); border-radius: 30px; padding: 30px 26px 24px; }
+    .result h2 { font-size: 46px; }
+    .result .sub { font-size: 22px; margin: 6px 0 18px; }
+    .result .prize-name { font-size: 30px; margin-top: 16px; }
+    .yen-card { padding: 24px 12px; }
+    .yen-card .t { font-size: 22px; }
+    .yen-card .big { font-size: 80px; }
+    .yen-card .big small { font-size: 36px; }
+    .result .how { font-size: 21px; padding: 14px; margin-top: 18px; }
+    .result .for-staff { font-size: 14px; }
+    .result .close-btn { height: 66px; font-size: 24px; border-radius: 34px; margin-top: 18px; }
+  }
 </style>
 </head>
 <body>
@@ -345,38 +371,75 @@
     });
   }
 
-  // ===== 効果音（sounds フォルダ：ドラムロール・ジャン・拍手と歓声） =====
-  var AC = window.AudioContext || window.webkitAudioContext;
-  var audioCtx = AC ? new AC() : null;
-  var sounds = {};
-  if (audioCtx) {
-    ["drumroll", "jan", "applause"].forEach(function (name) {
-      fetch("sounds/" + name + ".m4a")
-        .then(function (r) { return r.arrayBuffer(); })
-        .then(function (b) { return new Promise(function (ok, ng) { audioCtx.decodeAudioData(b, ok, ng); }); })
-        .then(function (buf) { sounds[name] = buf; })
-        .catch(function () {});
-    });
+  // ===== 効果音（ドラムロール→ジャン→拍手と歓声を1本につないだ sounds/kuji_all.m4a） =====
+  // iPadは、画面が消えたりほかのアプリに移ったりすると Web Audio が止まったままになることがある。
+  // そのため、ふつうの音声再生（audio）で鳴らし、鳴り始めないときだけ Web Audio を新しく作って鳴らす。
+  var SOUND_URL = "sounds/kuji_all.m4a";
+  var soundData = null, soundLoading = false;
+  var player = new Audio();
+  player.preload = "auto";
+  var drawNo = 0, backupCtx = null;
+  function loadSound() {
+    if (soundData || soundLoading) return;
+    soundLoading = true;
+    fetch(SOUND_URL)
+      .then(function (r) { if (!r.ok) throw new Error("sound " + r.status); return r.arrayBuffer(); })
+      .then(function (b) {
+        soundData = b;
+        player.src = URL.createObjectURL(new Blob([b], { type: "audio/mp4" }));
+        player.load();
+      })
+      .catch(function () {})
+      .then(function () { soundLoading = false; });
   }
-  function playAt(name, when, vol) {
-    if (!audioCtx || !sounds[name]) return;
-    var src = audioCtx.createBufferSource();
-    var g = audioCtx.createGain();
-    src.buffer = sounds[name];
-    g.gain.value = vol;
-    src.connect(g); g.connect(audioCtx.destination);
-    src.start(when);
+  loadSound();
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) loadSound(); });
+
+  function stopBackup() {
+    if (backupCtx) { try { backupCtx.close(); } catch (e) {} backupCtx = null; }
   }
-  function playDrawSounds() {
-    if (!audioCtx) return;
-    function go() {
-      var t0 = audioCtx.currentTime + 0.03;
-      playAt("drumroll", t0, 1.0);
-      playAt("jan", t0 + DRAW_MS / 1000, 1.0);
-      playAt("applause", t0 + DRAW_MS / 1000 + 0.12, 0.9);
+  // 予備の鳴らし方。押してからの時間に合わせて、途中から鳴らす
+  function playBackup(no, t0) {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !soundData || no !== drawNo) return;
+    stopBackup();
+    var ctx = backupCtx = new AC();
+    ctx.decodeAudioData(soundData.slice(0), function (buf) {
+      function go() {
+        if (no !== drawNo || ctx !== backupCtx) return;
+        var at = (performance.now() - t0) / 1000;
+        if (at >= buf.duration) return;
+        var src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0, at);
+      }
+      if (ctx.state === "running") go();
+      else ctx.resume().then(go).catch(function () {});
+    }, function () {});
+  }
+  // onStart(おくれ)：音が鳴り始めたとき、押してから何ミリ秒おくれたかを伝える
+  function playDrawSounds(onStart) {
+    var no = ++drawNo, t0 = performance.now(), started = false, backup = false;
+    stopBackup();
+    function useBackup() {
+      if (started || backup || no !== drawNo) return;
+      backup = true;
+      player.onplaying = null;
+      player.pause();
+      playBackup(no, t0);
     }
-    if (audioCtx.state === "running") go();
-    else audioCtx.resume().then(go).catch(function () {});
+    if (!soundData) { loadSound(); player.src = SOUND_URL; }
+    player.pause();   // 前の拍手がまだ鳴っていても、最初から鳴らし直す
+    try { player.currentTime = 0; } catch (e) {}
+    player.onplaying = function () {
+      if (no !== drawNo || started || backup) return;
+      started = true;
+      onStart(performance.now() - t0);
+    };
+    var p = player.play();
+    if (p && p.catch) p.catch(useBackup);
+    setTimeout(useBackup, 700);
   }
 
   // ===== くじを引く =====
@@ -393,7 +456,6 @@
     releaseJanIfDue();
     drawing = true;
     this.disabled = true;
-    playDrawSounds();
     // 当たりが出るかを決め、出るなら、残りの多い景品ほど出やすく選ぶ。出ないときは500円引き券
     var info = chanceInfo(), got = prize("Y");
     if (info.left > 0 && randInt(1000000) < info.p * 1000000) {
@@ -411,7 +473,13 @@
 
     overlay.innerHTML = '<div class="shake-box"><img src="img/box.jpg" alt=""><p>なにが出るかな…</p></div>';
     overlay.classList.add("show");
-    setTimeout(function () { showResult(got); }, DRAW_MS);
+    // 音が少しおくれて鳴り始めたら、その分だけ結果も待って、「ジャン」に合わせる
+    var timer = setTimeout(function () { showResult(got); }, DRAW_MS);
+    playDrawSounds(function (late) {
+      if (late < 30) return;
+      clearTimeout(timer);
+      timer = setTimeout(function () { showResult(got); }, DRAW_MS);
+    });
   });
 
   function showResult(p) {
