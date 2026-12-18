@@ -526,10 +526,12 @@ function renderPend() {
 
 function renderList() {
   const q = $('q').value.trim();
-  const cs = db.customers.filter(c => !q || c.name.includes(q))
+  const gone = db.customers.filter(c => c.hidden).length; // 一覧から消したお客様（記録は残っていて、もどせる）
+  const goneBtn = gone ? `<p style="text-align:center;margin:18px 0"><button class="mini" data-act="goneList">消したお客様（${gone}人）</button></p>` : '';
+  const cs = db.customers.filter(c => !c.hidden && (!q || c.name.includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name, 'ja'));
-  if (!db.customers.length) { $('list').innerHTML = '<p class="empty">まだお客様がいません。<br>上の「＋ 新しいお客様」から<br>入れてください。</p>'; return; }
-  if (!cs.length) { $('list').innerHTML = '<p class="empty">見つかりません。</p>'; return; }
+  if (db.customers.length === gone) { $('list').innerHTML = '<p class="empty">まだお客様がいません。<br>上の「＋ 新しいお客様」から<br>入れてください。</p>' + goneBtn; return; }
+  if (!cs.length) { $('list').innerHTML = '<p class="empty">見つかりません。</p>' + goneBtn; return; }
   $('list').innerHTML = cs.map(c => {
     const live = ticketsOf(c.id).filter(t => state(t) === 'ok');
     const soon = live.some(t => daysLeft(t) < SOON_DAYS);
@@ -537,7 +539,7 @@ function renderList() {
     const sum = live.length ? Object.keys(grp).map(k => `${TYPES.find(x => x.key === k).short} ${grp[k].n > 1 ? `${grp[k].n}枚・` : ''}残り${grp[k].r}回`).join('・') : '使える回数券なし';
     const td = usesOn(c.id, today());
     return `<button class="who${c.id === selected ? ' on' : ''}${soon ? ' soon' : ''}" data-act="pick" data-id="${c.id}"><b>${esc(c.name)}${td.length ? `<span class="todayok">今日 ✓ ${td.length}回</span>` : ''}</b><small>${sum}${soon ? '（期限が近い券あり）' : ''}</small></button>`;
-  }).join('');
+  }).join('') + goneBtn;
 }
 
 function expLine(t) {
@@ -608,7 +610,7 @@ function renderDetail() {
     </div>
     ${live.length ? `<div class="cards">${live.map(card).join('')}</div>` : '<p class="empty">使える回数券はありません。</p>'}
     ${old.length ? `<p class="done-h">使い終わった券・期限切れの券</p><div class="cards">${old.map(card).join('')}</div>` : ''}
-    <p style="margin-top:30px"><button class="mini" data-act="rename">お名前を直す</button></p>`;
+    <p style="margin-top:30px"><button class="mini" data-act="rename">お名前を直す</button> <button class="mini red" data-act="hideCustomer">このお客様を消す</button></p>`;
 }
 
 // ===== 回数券の絵に、日付・お名前・スタンプを重ねる =====
@@ -709,6 +711,36 @@ const acts = {
   rename() {
     const c = db.customers.find(x => x.id === selected);
     nameBox('お名前を直す', c.name, name => { c.name = name; save(); render(); });
+  },
+
+  // お客様を一覧から消す。記録は残し、「消したお客様」からもどせる。使える券がある方は消せない
+  hideCustomer() {
+    const c = db.customers.find(x => x.id === selected);
+    const live = ticketsOf(c.id).filter(t => state(t) === 'ok');
+    if (live.length) {
+      const b = openBox(`<h2>まだ消せません</h2>
+        <p class="note">${esc(c.name)} 様には、使える回数券があります（${live.map(t => `${fullName(typeOf(t))} 残り${remain(t)}回`).join('・')}）。まちがえて入れた券のときは、先に券の記録の「取り消す」で券を取り消してください。</p>
+        <button class="big" id="no">閉じる</button>`);
+      b.querySelector('#no').onclick = closeBox;
+      return;
+    }
+    const box = openBox(`<h2>このお客様を消しますか</h2>
+      <div class="confirm">${esc(c.name)} 様</div>
+      <p class="note">左の一覧に出なくなります。まちがえて消したときは、一覧のいちばん下の「消したお客様」からもどせます。${lineLinked[c.id] ? 'この方はLINEがつながっているので、お客様のLINEの画面には、お名前が出たままになります。' : ''}</p>
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big" style="background:var(--red)" id="ok">消す</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#ok').onclick = () => { c.hidden = today(); selected = null; save(); render(); closeBox(); toast(`${c.name} 様を一覧から消しました`); };
+  },
+  goneList() {
+    const cs = db.customers.filter(c => c.hidden).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    const box = openBox(`<h2>消したお客様</h2>
+      ${cs.map(c => `<div class="hrow"><span>${esc(c.name)} 様<br><small>${jp(c.hidden)} に消しました</small></span><button class="mini" data-back="${c.id}">一覧にもどす</button></div>`).join('')}
+      <button class="gray" id="no" style="margin-top:16px">閉じる</button>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelectorAll('[data-back]').forEach(b => b.onclick = () => {
+      const c = db.customers.find(x => x.id === b.dataset.back);
+      delete c.hidden; selected = c.id; save(); render(); closeBox(); toast(`${c.name} 様を一覧にもどしました`);
+    });
   },
 
   sell(el, skip) {
@@ -1025,7 +1057,7 @@ function nameBox(title, val, cb) {
   box.querySelector('#ok').onclick = () => {
     const name = nm.value.trim().replace(/\s*様$/, '');
     if (!name) { box.querySelector('#er').textContent = 'お名前を入れてください'; return; }
-    if (db.customers.some(c => c.name === name && c.name !== val)) { box.querySelector('#er').textContent = '同じお名前の方がいます。うしろに地区などを足してください'; return; }
+    if (db.customers.some(c => !c.hidden && c.name === name && c.name !== val)) { box.querySelector('#er').textContent = '同じお名前の方がいます。うしろに地区などを足してください'; return; }
     closeBox(); cb(name);
   };
 }
@@ -1064,7 +1096,7 @@ function handOver(p0, c0) {
       <div class="two"><button class="gray" id="no2">選び直す</button><button class="big brown" id="ok2">それでもお渡しする</button></div>`);
     b2.querySelector('#no2').onclick = known ? closeBox : () => handOver(p); b2.querySelector('#ok2').onclick = doIt;
   };
-  const known = c0 && c0.id ? c0 : p.cid && db.customers.find(c => c.id === p.cid);
+  const known = c0 && c0.id ? c0 : p.cid && db.customers.find(c => c.id === p.cid && !c.hidden);
   if (known) return give(known);
   const box = openBox(`<h2>回数券をお渡しします</h2>
     <div class="confirm">${fullName(t)}${p.qty > 1 ? ` × ${p.qty}枚` : ''}<br><small>有効期限：${jp(ex)}まで</small></div>
@@ -1075,7 +1107,7 @@ function handOver(p0, c0) {
     <div class="two"><button class="gray" id="later">あとでお渡しする</button></div>`);
   const list = () => {
     const q = box.querySelector('#hq').value.trim();
-    const cs = db.customers.filter(c => !q || c.name.includes(q)).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+    const cs = db.customers.filter(c => !c.hidden && (!q || c.name.includes(q))).sort((a, b) => a.name.localeCompare(b.name, 'ja'));
     box.querySelector('#hl').innerHTML = cs.length ? cs.map(c => `<button class="who" data-c="${c.id}"><b>${esc(c.name)}</b><small>${ticketsOf(c.id).filter(x => state(x) === 'ok').map(x => `${typeOf(x).short} 残り${remain(x)}回`).join('・') || '使える回数券なし'}</small></button>`).join('')
       : `<p class="note" style="padding:10px 14px;margin:0">${db.customers.length ? '見つかりません。' : 'まだお客様がいません。'}下の「＋ 新しいお客様」から入れてください。</p>`;
     box.querySelector('#hl').hidden = false;
