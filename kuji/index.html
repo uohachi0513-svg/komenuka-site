@@ -182,17 +182,26 @@
   .dialog button.ok { background: #5b4a3a; color: #fff; border-color: #5b4a3a; }
   .dialog .err { color: #b3261e; font-size: 14px; min-height: 1.2em; margin: -6px 0 8px; }
 
-  /* iPadを縦にしたとき：画面の高さいっぱいまで大きく見せる（スマホと横向きは今まで通り） */
+  /* iPadを縦にしたとき：画面の高さいっぱいまで大きく見せる（スマホと横向きは今まで通り）
+     下の部分を1行にまとめ、景品の絵に高さをゆずる。「お店用」は右上のすみ */
   @media (orientation: portrait) and (min-width: 600px) {
-    .wrap { max-width: min(100vw, calc((100dvh - var(--under, 316px)) / 1.212)); padding-bottom: 0; }
-    .lineup { gap: 6px; }
-    .draw-area { position: relative; padding: 6px 14px calc(6px + env(safe-area-inset-bottom)); }
-    .wish { margin: 0 0 8px; }
-    .wish .big { font-size: 40px; }
-    .wish .small { font-size: 21px; margin-top: 2px; }
-    .draw-btn { height: 92px; font-size: 46px; }
-    .remain-btn { margin-top: 12px; font-size: 20px; padding: 8px 26px; }
-    .staff-link { position: absolute; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); margin: 0; }
+    .wrap { max-width: min(100vw, calc((100dvh - var(--under, 204px)) / 1.212)); padding-bottom: 0; position: relative; }
+    .lineup { gap: 5px; }
+    .hazure { padding-top: 6px; }
+    .draw-area { padding: 6px 12px calc(8px + env(safe-area-inset-bottom)); }
+    .wish { margin: 0 0 6px; }
+    .wish .big { font-size: 38px; }
+    .wish .small { display: none; }
+    .btn-row { display: flex; gap: 12px; align-items: stretch; }
+    .draw-btn { flex: 1; width: auto; height: 90px; font-size: 46px; }
+    .remain-btn {
+      flex: none; width: 128px; margin: 0; padding: 0 14px; border-radius: 26px;
+      font-size: 21px; line-height: 1.35;   /* 「残りの数」「を見る」の2行になる幅 */
+    }
+    .staff-link {
+      position: fixed; z-index: 5; top: calc(6px + env(safe-area-inset-top)); right: 6px; margin: 0; padding: 4px 10px;
+      background: rgba(255, 255, 255, .55); border-radius: 10px; color: #b49c7c;
+    }
     .shake-box img { width: 300px; border-radius: 28px; }
     .shake-box p { font-size: 34px; }
     .result { width: min(88vw, 680px); border-radius: 30px; padding: 30px 26px 24px; }
@@ -210,7 +219,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="wrap">
   <div class="head"><img src="img/head.jpg" alt="米ぬか酵素浴 田 年末年始くじ引きキャンペーン 豪華景品はこちら"></div>
   <div class="lineup">
     <div class="prow"><img src="img/A.jpg" alt="A 酵素風呂 無料券"><div class="rbadge" data-id="A"></div></div>
@@ -226,8 +235,10 @@
       <div class="big">＼ 当たりますように！ ／</div>
       <div class="small">ボタンを押して、くじを引いてください</div>
     </div>
-    <button class="draw-btn" id="drawBtn">くじを引く</button>
-    <button class="remain-btn" id="remainBtn">残りの数を見る</button>
+    <div class="btn-row">
+      <button class="draw-btn" id="drawBtn">くじを引く</button>
+      <button class="remain-btn" id="remainBtn">残りの数を見る</button>
+    </div>
     <button class="staff-link" id="staffLink">お店用</button>
   </div>
 </div>
