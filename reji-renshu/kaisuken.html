@@ -272,9 +272,11 @@ const TYPES = [
   { key: 'v3_3', menu: 'マスターV3', name: '3回券', short: 'V3 3回券', count: 3, months: 3, price: 4800 },
   { key: 'v3_7', menu: 'マスターV3', name: '7回券', short: 'V3 7回券', count: 7, months: 6, price: 10990 },
   { key: 'v3_10', menu: 'マスターV3', name: '10回券', short: 'V3 10回券', count: 10, months: 12, price: 15500 },
+  // ご紹介3人のお礼の無料券（12/19 デンちゃん）。期限なし・ご本人様専用。売る一覧とお客様の「ご案内」には出さない
+  { key: 'free', name: '無料入酵券', short: '無料券', count: 1, months: null, price: null, retired: true, free: true },
 ];
-const fullName = ty => `${ty.menu || '酵素浴'} ${ty.name}`;
-const priceText = ty => ty.price ? yen(ty.price) : ty.retired ? '今は販売していない券' : '値段は未定';
+const fullName = ty => ty.free ? ty.name : `${ty.menu || '酵素浴'} ${ty.name}`;
+const priceText = ty => ty.free ? 'ご紹介のお礼・ご本人様専用' : ty.price ? yen(ty.price) : ty.retired ? '今は販売していない券' : '値段は未定';
 const termText = ty => ty.months === 12 ? '1年' : ty.months + 'ヶ月';
 // 回数券の絵。座標は絵の左上からのピクセル（20回券：表 1139×679、裏 1139×681／10回券：表 1126×672、裏 1126×670／5回券：表 1127×680、裏 1127×672／ファーストチケット：表 1115×688、裏 1115×684／マスターV3 3回券・7回券・10回券：表 1115×688、裏 1115×683）
 const ART = {
@@ -319,6 +321,10 @@ const ART = {
     cols: [30, 251, 464.5, 677.5, 889, 1107.5], bands: [[170, 278], [278, 380], [407, 515.5], [515.5, 619.5]],
     name: [300, 110],
   },
+  free: { // 無料入酵券：日付・お名前・押印の欄はない。裏の右下の枠にスタンプを1つ押す
+    omote: 'img/free_omote.webp', ura: 'img/free_ura.webp', w: 1122, hOmote: 695, hUra: 696,
+    cols: [860, 1052], rows: [425, 614],
+  },
   k5: {
     omote: 'img/5kai_omote.webp', ura: 'img/5kai_ura.webp', w: 1127, hOmote: 680, hUra: 672,
     date: { y: 862, m: 946, d: 1022, buyRow: 313, expRow: 370 },
@@ -340,6 +346,7 @@ const LIFF = { prod: '2013116535-iXR0wq7g', dev: '2013116533-6qecEBy2' }; // LIN
 const LINE_MODE = !HOST && (new URLSearchParams(location.search).has('line') || /^\/kaisuken(\/|$)/.test(location.pathname));
 const linkURL = token => `https://miniapp.line.me/${LIFF.prod}?c=${token}`;
 let lineLinked = {}; // お客様ID → LINEでつながっている人数
+// 無料入酵券もレジの記録は「酵素浴 回数券を使う」にする（「月のまとめ」の入った人数に数えるため）。どの券を使ったかは「回数券」シートに残る
 const useName = ty => `${ty.menu || '酵素浴'} 回数券を使う`;
 
 // ===== 記録（このiPadの中だけ） =====
@@ -492,7 +499,9 @@ function usedText(list) { // 「10:05に1人分」「10:05に2人分・14:20に1
   return g.map(x => `${x.k}に${x.n}人分`).join('・');
 }
 function daysLeft(t) { return expOf(t) ? daysBetween(today(), expOf(t)) : Infinity; }
-const expJp = t => `${jp(expOf(t))}まで`;
+const expJp = t => expOf(t) ? `${jp(expOf(t))}まで` : '有効期限なし';
+const expiresOf = (bd, ty) => ty.months ? addMonths(bd, ty.months) : null; // 期限のない券（無料入酵券）は null
+const gotWord = t => typeOf(t).free ? 'お渡し' : 'ご購入';
 // 並び順：期限の早い券から。期限が同じなら、使いかけの券（残りが少ない券）を先にして、1枚ずつ使い切れるようにする
 function ticketsOf(cid) {
   const k = t => expOf(t) || '9999';
@@ -560,11 +569,11 @@ function histRows(t, forShop) {
   });
   const usedPaper = typeOf(t).count - t.start, pd = t.paperDates || [];
   const first = t.source === 'paper'
-    ? `${jp(t.moved)} 紙の券から移す（残り${t.start}回）<br><small>${jp(t.bought)} ご購入</small>`
+    ? `${jp(t.moved)} 紙の券から移す（残り${t.start}回）<br><small>${jp(t.bought)} ${gotWord(t)}</small>`
       + (usedPaper ? `<br><small>紙の券で押した日：${pd.length ? pd.map(d => `${parts(d).m}/${parts(d).d}`).join('・') : 'まだ入れていません'}${pd.length && pd.length < usedPaper ? `（${usedPaper}回のうち${pd.length}回）` : ''}</small>`
         + (forShop && !t.voided ? `<br><button class="mini" data-act="paperDates" data-id="${t.id}">${pd.length ? '紙の券で押した日を直す' : '紙の券で押した日を入れる'}</button>` : '') : '')
-    : `${jp(t.bought)} ご購入（${t.start}回）`;
-  rows.push(`<div class="hrow"><span>${first}</span>${forShop && !usesOf(t).length ? `<button class="mini" data-act="voidTicket" data-id="${t.id}">${t.source === 'paper' ? '移したのを取り消す' : '売ったのを取り消す'}</button>` : ''}</div>`);
+    : `${jp(t.bought)} ${gotWord(t)}（${t.start}回）`;
+  rows.push(`<div class="hrow"><span>${first}</span>${forShop && !usesOf(t).length ? `<button class="mini" data-act="voidTicket" data-id="${t.id}">${t.source === 'paper' ? '移したのを取り消す' : typeOf(t).free ? '渡したのを取り消す' : '売ったのを取り消す'}</button>` : ''}</div>`);
   return rows.join('');
 }
 
@@ -605,6 +614,7 @@ function renderDetail() {
       <h2>${esc(c.name)} 様</h2>
       <button class="act fill" data-act="sell">回数券を売る</button>
       <button class="act" data-act="paper">紙の回数券を移す</button>
+      <button class="act" data-act="giveFree">無料券をお渡しする</button>
       <button class="act" data-act="phone">お客様の画面を見る</button>
       ${SHEET ? `<button class="act${lineLinked[c.id] ? '' : ' line'}" data-act="lineLink">${lineLinked[c.id] ? `LINE：つながっています${lineLinked[c.id] > 1 ? `（${lineLinked[c.id]}人）` : ''}` : 'LINEで見られるようにする'}</button>` : ''}
     </div>
@@ -637,7 +647,7 @@ function artOmote(t) {
   const a = ART[t.type]; if (!a) return '';
   const W = a.w, H = a.hOmote;
   return `<div class="art"><img src="${a.omote}" alt="${fullName(typeOf(t))}（表）">
-    ${a.dateOn === 'ura' ? '' : penDates(t, a, W, H)}
+    ${!a.date || a.dateOn === 'ura' ? '' : penDates(t, a, W, H)}
     ${a.seal ? `<span class="ov st seal" style="${pos(a.seal[0], a.seal[1], W, H)};--r:-6deg">${stampSVG(t.bought)}</span>` : ''}</div>`;
 }
 
@@ -665,7 +675,7 @@ function artUra(t, name, animateLast) { // animateLast：最後の何個をポ�
     const delay = isNew ? `;animation-delay:${(.35 + ((+animateLast || 0) - 1 - back) * .6).toFixed(2)}s` : '';
     html += `<span class="ov st${isNew ? ' new' : ''}" style="${pos(cells[i][0], cells[i][1], W, H)};--r:${tilt(i)}deg${delay};width:${sz}cqw;height:${sz}cqw">${stampSVG(u.date)}</span>`;
   });
-  if (name) html += `<span class="ov pen nm2" style="${pos(a.name[0], a.name[1], W, H)}">${esc(name)} 様</span>`;
+  if (name && a.name) html += `<span class="ov pen nm2" style="${pos(a.name[0], a.name[1], W, H)}">${esc(name)} 様</span>`;
   if (a.dateOn === 'ura') html += penDates(t, a, W, H);
   return `<div class="art"><img src="${a.ura}" alt="${fullName(ty)}（裏）">${html}</div>`;
 }
@@ -810,6 +820,32 @@ const acts = {
     };
   },
 
+  // ご紹介3人のお礼の無料入酵券をお渡しする（お会計はない）
+  giveFree() {
+    const c = db.customers.find(x => x.id === selected), ty = TYPES.find(x => x.free);
+    const all = db.tickets.filter(t => t.cid === c.id && t.type === ty.key && !t.voided), have = all.filter(t => state(t) === 'ok').length;
+    const last = all.map(t => t.bought).sort().pop();
+    let qty = 1;
+    const box = openBox(`<h2>無料入酵券をお渡しします</h2>
+      <div class="confirm">${esc(c.name)} 様<br>${ty.name}（1枚で1回無料）<br><small>有効期限なし・ご本人様専用</small></div>
+      <p class="note">ご紹介3人ごとに1枚、お礼でお渡しする券です。レジのお会計はありません。</p>
+      <label class="lbl">何枚お渡ししますか</label>
+      <div class="ppl" id="fq">${[1, 2, 3].map(k => `<button data-n="${k}"${k === 1 ? ' class="on"' : ''}>${k}枚</button>`).join('')}</div>
+      ${all.length ? `<p class="pkuse">この方には、前にも ${all.length}枚 お渡ししています（いちばん新しいのは ${jp(last)}・まだ使っていない券 ${have}枚）。</p>` : ''}
+      <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">お渡しする</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelectorAll('#fq button').forEach(b => b.onclick = () => {
+      qty = +b.dataset.n; box.querySelectorAll('#fq button').forEach(x => x.classList.toggle('on', x === b));
+      box.querySelector('#ok').textContent = qty === 1 ? 'お渡しする' : `${qty}枚お渡しする`;
+    });
+    box.querySelector('#ok').onclick = () => {
+      for (let i = 0; i < qty; i++)
+        db.tickets.push({ id: uid(), cid: c.id, type: ty.key, start: 1, bought: today(), expires: null, source: 'gift', code: newCode(), voided: false, uses: [] });
+      save(); render(); closeBox(); toast(`${c.name} 様に無料入酵券を${qty}枚お渡ししました`);
+      if (SHEET && !lineLinked[c.id]) lineLinkBox(c); // まだLINEにつながっていない方は、そのままQRコードを出す
+    };
+  },
+
   lineLink() { lineLinkBox(db.customers.find(x => x.id === selected)); },
 
   paperDates(el) { paperDatesBox(db.tickets.find(x => x.id === el.dataset.id)); },
@@ -829,15 +865,15 @@ const acts = {
 
   paper() {
     const c = db.customers.find(x => x.id === selected);
-    let pick = null, left = null, kept = null; // 残り回数は、入れるまで空のまま（入れ忘れて「1回」のまま移さないように）
+    let pick = null, left = null, kept = null, wasFree = false; // 残り回数は、入れるまで空のまま（入れ忘れて「1回」のまま移さないように）
     const box = openBox(`<h2>紙の回数券を移す</h2>
       <p class="note">紙の回数券をお持ちの方の、今の残り回数を入れます。</p>
       <div class="types">${TYPES.map(t => `<button data-k="${t.key}"><b>${fullName(t)}（${t.count}回）</b></button>`).join('')}</div>
-      <label class="lbl">紙の券を買った日</label>
+      <label class="lbl" id="bdl">紙の券を買った日</label>
       <input class="field" type="date" id="bd" value="">
       <p class="note" id="exp"></p>
-      <label class="lbl">今の残り回数（今日使う分は、まだ引かない）</label>
-      <div class="stepper"><button id="mn">−</button><input class="field" id="lvi" type="number" inputmode="numeric" min="1" placeholder="回数" style="width:110px;text-align:center;font-size:24px;font-weight:700"><b>回</b><button id="pl">＋</button></div>
+      <label class="lbl" id="lvl">今の残り回数（今日使う分は、まだ引かない）</label>
+      <div class="stepper" id="lvw"><button id="mn">−</button><input class="field" id="lvi" type="number" inputmode="numeric" min="1" placeholder="回数" style="width:110px;text-align:center;font-size:24px;font-weight:700"><b>回</b><button id="pl">＋</button></div>
       <p class="note" id="usedn"></p>
       <label class="lbl">紙の券は</label>
       <div class="ppl kp"><button data-v="customer">お客様にお返しする</button><button data-v="shop">お店でお預かりする</button></div>
@@ -847,18 +883,24 @@ const acts = {
     const show = () => {
       const bd = box.querySelector('#bd').value, lvi = box.querySelector('#lvi');
       if (document.activeElement !== lvi) lvi.value = left == null ? '' : left;
-      if (t()) lvi.max = t().count;
-      box.querySelector('#usedn').innerHTML = t() && left != null ? `紙の券で使った回数：<b>${t().count - left}回</b>（この分のマスには、紙の券で押した日のハンコか「紙の券で使用」が入ります）` : '';
+      if (t()) lvi.max = mx();
+      const free = !!(t() && t().free); // 無料入酵券は1枚1回なので、残り回数の代わりに枚数を聞く
+      box.querySelector('#bdl').textContent = free ? '紙の券をお渡しした日（分からないときは今日の日付）' : '紙の券を買った日';
+      box.querySelector('#lvl').textContent = free ? '紙の無料券は何枚ですか' : '今の残り回数（今日使う分は、まだ引かない）';
+      box.querySelector('#lvw b').textContent = free ? '枚' : '回';
+      box.querySelector('#ok').textContent = free && left > 1 ? `${left}枚移す` : '移す';
+      box.querySelector('#usedn').innerHTML = t() && !free && left != null ? `紙の券で使った回数：<b>${t().count - left}回</b>（この分のマスには、紙の券で押した日のハンコか「紙の券で使用」が入ります）` : '';
       if (!t() || !bd) { box.querySelector('#exp').textContent = ''; return; }
-      const ex = addMonths(bd, t().months);
-      box.querySelector('#exp').textContent = `有効期限：${jp(ex)}まで` + (today() > ex ? '（もう期限が切れています）' : '');
+      const ex = expiresOf(bd, t());
+      box.querySelector('#exp').textContent = !ex ? '有効期限なし' : `有効期限：${jp(ex)}まで` + (today() > ex ? '（もう期限が切れています）' : '');
     };
     box.querySelectorAll('.types button').forEach(b => b.onclick = () => {
       pick = b.dataset.k; box.querySelectorAll('.types button').forEach(x => x.classList.toggle('on', x === b));
-      if (left != null) left = Math.min(left, t().count); box.querySelector('#er').textContent = ''; show();
+      if (t().free) left = 1; else if (wasFree) left = null; else if (left != null) left = Math.min(left, t().count);
+      wasFree = !!t().free; box.querySelector('#er').textContent = ''; show();
     });
     box.querySelector('#bd').oninput = show;
-    const mx = () => t() ? t().count : 20;
+    const mx = () => t() ? (t().free ? 10 : t().count) : 20;
     box.querySelector('#mn').onclick = () => { left = left == null ? mx() : Math.max(1, left - 1); show(); };
     box.querySelector('#pl').onclick = () => { left = left == null ? 1 : Math.min(mx(), left + 1); show(); };
     box.querySelector('#lvi').oninput = e => { const v = parseInt(e.target.value, 10); left = v >= 1 ? Math.min(v, mx()) : null; box.querySelector('#er').textContent = ''; show(); };
@@ -868,15 +910,19 @@ const acts = {
     box.querySelector('#ok').onclick = () => {
       const bd = box.querySelector('#bd').value;
       if (!t()) { box.querySelector('#er').textContent = '回数券の種類を選んでください'; return; }
-      if (!bd) { box.querySelector('#er').textContent = '紙の券を買った日を入れてください'; return; }
-      if (bd > today()) { box.querySelector('#er').textContent = '買った日が、今日より後になっています'; return; }
-      if (left == null) { box.querySelector('#er').textContent = '今の残り回数を入れてください'; return; }
+      if (!bd) { box.querySelector('#er').textContent = t().free ? '紙の券をお渡しした日を入れてください' : '紙の券を買った日を入れてください'; return; }
+      if (bd > today()) { box.querySelector('#er').textContent = (t().free ? 'お渡しした日' : '買った日') + 'が、今日より後になっています'; return; }
+      if (left == null) { box.querySelector('#er').textContent = t().free ? '紙の無料券の枚数を入れてください' : '今の残り回数を入れてください'; return; }
       if (!kept) { box.querySelector('#er').textContent = '紙の券を、お返しするかお預かりするかを選んでください'; return; }
-      const nt = { id: uid(), cid: c.id, type: t().key, start: left, bought: bd, expires: addMonths(bd, t().months), source: 'paper', moved: today(), paperKept: kept, paperKeptAt: today(), code: newCode(), voided: false, uses: [] };
-      db.tickets.push(nt);
+      const ty = t(), n = ty.free ? left : 1, start = ty.free ? 1 : left; // 無料入酵券は、枚数分の券にする
+      let nt;
+      for (let i = 0; i < n; i++) {
+        nt = { id: uid(), cid: c.id, type: ty.key, start, bought: bd, expires: expiresOf(bd, ty), source: 'paper', moved: today(), paperKept: kept, paperKeptAt: today(), code: newCode(), voided: false, uses: [] };
+        db.tickets.push(nt);
+      }
       save(); render(); closeBox();
       const toLine = SHEET && !lineLinked[c.id] ? () => lineLinkBox(c) : null; // 紙から移したら、そのままお客様のLINEにも入れる
-      if (t().count > left) paperDatesBox(nt, toLine); // 紙の券で使った分があれば、押した日を入れる（あとでもよい）
+      if (ty.count > start) paperDatesBox(nt, toLine); // 紙の券で使った分があれば、押した日を入れる（あとでもよい）
       else if (toLine) toLine();
     };
   },
@@ -924,7 +970,7 @@ const acts = {
       for (let i = 0; i < n; i++) t.uses.push({ id: uid(), date: day, time, voided: false, ...(day !== today() ? { rec: today() } : {}), ...(sale ? { sale } : {}) });
       t.uses.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0); // 日付の順に並べる（あとから押した分も、その日の位置に入る）
       save(); render();
-      doneBox(`残り <b style="font-size:40px">${remain(t)}</b> 回`, `${esc(c.name)} 様の${fullName(typeOf(t))}を${day === today() ? '' : `${jpw(day)}の分として`}${n === 1 ? '1回' : `${n}人分（${n}回）`}使いました。<br>有効期限は ${jp(expOf(t))} までです。`,
+      doneBox(`残り <b style="font-size:40px">${remain(t)}</b> 回`, `${esc(c.name)} 様の${fullName(typeOf(t))}を${day === today() ? '' : `${jpw(day)}の分として`}${n === 1 ? '1回' : `${n}人分（${n}回）`}使いました。${expOf(t) ? `<br>有効期限は ${jp(expOf(t))} までです。` : ''}`,
         ART[t.type] ? `<div class="done-art">${artUra(t, c.name, n)}</div>` : '');
     };
   },
@@ -950,8 +996,8 @@ const acts = {
   voidTicket(el) {
     const t = db.tickets.find(x => x.id === el.dataset.id);
     const paper = t.source === 'paper';
-    const box = openBox(`<h2>${paper ? '移したのを取り消しますか' : '売ったのを取り消しますか'}</h2>
-      <p class="note">${fullName(typeOf(t))}（${jp(t.bought)} ご購入）を、まちがいとして取り消します。お客様の画面からも消えます。${paper ? '' : HOST ? 'レジの会計は、レジの「今日の売上」から取り消してください。' : 'お代金の返し方は、いつものとおりにしてください。'}</p>
+    const box = openBox(`<h2>${paper ? '移したのを取り消しますか' : typeOf(t).free ? '渡したのを取り消しますか' : '売ったのを取り消しますか'}</h2>
+      <p class="note">${fullName(typeOf(t))}（${jp(t.bought)} ${gotWord(t)}）を、まちがいとして取り消します。お客様の画面からも消えます。${paper || typeOf(t).free ? '' : HOST ? 'レジの会計は、レジの「今日の売上」から取り消してください。' : 'お代金の返し方は、いつものとおりにしてください。'}</p>
       <div class="two"><button class="gray" id="no">やめる</button><button class="big brown" id="ok">取り消す</button></div>`);
     box.querySelector('#no').onclick = closeBox;
     box.querySelector('#ok').onclick = () => { t.voided = true; save(); render(); closeBox(); };
@@ -1128,6 +1174,7 @@ window.kaisukenHook = { handOver, async refresh() {
 // ===== お客様の画面（本番ではお客様のLINEの中に出る） =====
 // 有効期限の札。お客様にいちばんはっきり見てほしいので、赤い枠で大きく出す
 function expBox(t) {
+  if (!expOf(t)) return `<div class="expbox${state(t) === 'ok' ? '' : ' over'}"><span class="l">有効期限</span><span class="v">なし</span><div class="s">${state(t) === 'ok' ? 'いつでもお使いいただけます' : '使い終わりました'}</div></div>`;
   const st = state(t), dl = daysLeft(t), { y, m, d } = parts(expOf(t));
   const sub = st === 'expired' ? '<div class="s">期限が切れました</div>'
     : st === 'used' ? '<div class="s">使い終わりました</div>'
@@ -1139,7 +1186,8 @@ function expBox(t) {
 function phoneHTML(cid, tid, anim = {}) {
   const c = db.customers.find(x => x.id === cid);
   if (!c) return phoneWelcome();
-  const ts = ticketsOf(c.id), live = ts.filter(t => state(t) === 'ok'), old = ts.filter(t => state(t) !== 'ok');
+  const ts = ticketsOf(c.id), old = ts.filter(t => state(t) !== 'ok');
+  const ok = ts.filter(t => state(t) === 'ok'), live = [...ok.filter(t => typeOf(t).free), ...ok.filter(t => !typeOf(t).free)]; // 無料入酵券は、気づいてもらえるように先頭に
   if (!tid) {
     const pc = t => {
       const st = state(t);
@@ -1171,8 +1219,8 @@ function phoneHTML(cid, tid, anim = {}) {
     ${ART[t.type] ? `<div class="arts">${artOmote(t)}${artUra(t, c.name, anim[t.id] || false)}</div>` : ''}
     <div class="uhead">ご利用の記録</div>
     ${rows || '<p class="note">まだご利用はありません。</p>'}${t.source === 'paper'
-      ? `<div class="prow first"><span>${jp(t.moved)} 紙の券から移しました</span><span>残り${t.start}回</span></div>${(t.paperDates || []).slice().reverse().map(d => `<div class="prow first"><span>${jp(d)} ご利用（紙の券）</span><span></span></div>`).join('')}<div class="prow first"><span>${jp(t.bought)} ご購入</span><span></span></div>`
-      : `<div class="prow first"><span>${jp(t.bought)} ご購入</span><span>${t.start}回</span></div>`}`;
+      ? `<div class="prow first"><span>${jp(t.moved)} 紙の券から移しました</span><span>残り${t.start}回</span></div>${(t.paperDates || []).slice().reverse().map(d => `<div class="prow first"><span>${jp(d)} ご利用（紙の券）</span><span></span></div>`).join('')}<div class="prow first"><span>${jp(t.bought)} ${gotWord(t)}</span><span></span></div>`
+      : `<div class="prow first"><span>${jp(t.bought)} ${gotWord(t)}</span><span>${t.start}回</span></div>`}`;
 }
 // 回数券をまだお持ちでない方に出す画面（回数券のご案内）
 function phoneWelcome() {
