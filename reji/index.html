@@ -44,6 +44,11 @@
   .tabs button { border: 0; background: none; border-radius: 9px; padding: 8px 20px; font-size: 18px; font-weight: 700; color: var(--sub); white-space: nowrap; }
   .tabs button.on { background: var(--main); color: #fff; }
   .badge { display: inline-block; margin-left: 6px; background: var(--red); color: #fff; border-radius: 8px; padding: 1px 7px; font-size: 13px; vertical-align: 2px; }
+  .yybar { background: #fff3cf; border-bottom: 2px solid #e0b23c; color: #5c4300; padding: 7px 16px; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; }
+  .yybar[hidden] { display: none; }
+  .yybar.red { background: #fdecea; border-color: var(--red); color: #7a1d16; }
+  .yybar span { margin-right: auto; }
+  .yybar button { border: 0; background: var(--main); color: #fff; border-radius: 10px; padding: 8px 18px; font-size: 16px; font-weight: 700; white-space: nowrap; }
   #kai { flex: 1; min-height: 0; width: 100%; border: 0; display: block; }
   .line .for { display: block; font-size: 13px; color: var(--green); font-weight: 700; }
   .hbtn { border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 10px 16px; font-weight: 700; font-size: 16px; white-space: nowrap; }
@@ -232,6 +237,7 @@
     <button class="hbtn" id="openDay">今日の売上</button>
     <button class="hbtn" id="openSet">設定</button>
   </header>
+  <div class="yybar" id="yybar" hidden><span id="yyText"></span><button id="yyGo">確かめる</button></div>
   <main>
     <section class="items" id="items"></section>
     <section class="cart">
@@ -818,6 +824,12 @@ window.rejiHook = {
   // 回数券の記録をスプレッドシートとやりとりする（合言葉はレジと同じ）
   remote: data => localStorage.getItem(KEY_PASS) ? post(data) : Promise.resolve({ ok: false, error: 'pass' }),
   askPass: () => passBox(),
+  // 今日のご予約と回数券を照らし合わせて、気になる方を上の帯に出す
+  notice(list) {
+    $('yybar').hidden = !list.length;
+    $('yybar').classList.toggle('red', list.some(x => x.red));
+    if (list.length) $('yyText').textContent = list[0].text + (list.length > 1 ? `　ほか${list.length - 1}件` : '');
+  },
   pending: () => pending,
   handed(id) { pending = pending.filter(p => p.id !== id); savePend(); },
   // 回数券の画面の「回数券を売る」→ レジのお会計に入れる（だれにお渡しするかも覚えておく）
@@ -847,6 +859,7 @@ window.rejiHook = {
 if (KAISUKEN) {
   $('tabs').hidden = false;
   $('kai').src = 'kaisuken.html?embed=1';
+  $('yyGo').addEventListener('click', () => { showTab('kai'); kaiHook()?.check(); });
   $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showTab(b.dataset.tab); });
   savePend();
 }

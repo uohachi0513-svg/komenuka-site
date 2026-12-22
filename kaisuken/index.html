@@ -216,6 +216,17 @@
   .scanv { width: 100%; max-height: 50vh; background: #111; border-radius: 12px; }
   .hbtn.scan { background: var(--green); color: #fff; border-color: var(--green); }
   /* レジの中に出すとき */
+  .yybar { background: #fff3cf; border-bottom: 2px solid #e0b23c; color: #5c4300; padding: 8px 16px; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; }
+  .yybar[hidden] { display: none; }
+  .yybar.red { background: #fdecea; border-color: var(--red); color: #7a1d16; }
+  .yybar span { margin-right: auto; }
+  .yybar button { border: 0; background: var(--main, #6b4a2b); color: #fff; border-radius: 10px; padding: 9px 18px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+  .yyc { border: 2px solid #e0b23c; background: #fffaf0; border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+  .yyc.red { border-color: var(--red); background: #fef5f3; }
+  .yyc small { color: var(--sub); }
+  .yyc .bt { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .yyc .bt .mini { padding: 10px 14px; font-size: 15px; font-weight: 700; }
+  .yyc .bt .go { background: var(--green); border-color: var(--green); color: #fff; }
   .pendbar { background: #fdecea; border-bottom: 2px solid var(--red); color: #7a1d16; padding: 10px 16px; display: flex; align-items: center; gap: 12px; font-size: 16px; font-weight: 700; }
   .pendbar span { margin-right: auto; }
   .pendbar button { border: 0; background: var(--red); color: #fff; border-radius: 10px; padding: 10px 18px; font-size: 17px; font-weight: 700; white-space: nowrap; }
@@ -242,6 +253,7 @@
     <button class="hbtn" data-act="log">今日使った券</button>
     <button class="hbtn" data-act="settings" id="setbtn">練習の設定</button>
   </header>
+  <div class="yybar" id="yybar" hidden></div>
   <div class="pendbar" id="pendbar" hidden></div>
   <main>
     <section class="left">
@@ -515,6 +527,128 @@ function nthOf(t) {
   return same.length > 1 ? `${same.indexOf(t) + 1}枚目` : '';
 }
 
+// ===== 今日のご予約との照らし合わせ =====
+/* ▼▼ ご予約と回数券の照らし合わせ：apps-script.gs と app/kaisuken.html に同じものを置く（直すときは両方） ▼▼ */
+const YY_SAME = { '髙': '高', '﨑': '崎', '濵': '浜', '濱': '浜', '邊': '辺', '邉': '辺', '齋': '斎', '齊': '斉', '澤': '沢', '廣': '広', '國': '国', '德': '徳', '𠮷': '吉', '眞': '真', '櫻': '桜' };
+// お名前をくらべる形にそろえる（空白・様・かっこの中・ひらがなとカタカナ・字体のちがいをなくす）
+function yyNorm(s) {
+  return Array.from(String(s || '').normalize('NFKC').replace(/\([^)]*\)/g, '').replace(/様\s*$/, '').replace(/[\s・]/g, ''))
+    .map(ch => YY_SAME[ch] || (ch >= 'ぁ' && ch <= 'ゖ' ? String.fromCharCode(ch.charCodeAt(0) + 96) : ch)).join('');
+}
+// そのお客様の呼び名。「大田 一郎・花子」は「大田一郎」と「大田花子」の2つ。resv は「この方です」で結びつけたお名前
+function yyNames(c) {
+  const ps = String(c.name || '').normalize('NFKC').replace(/\([^)]*\)/g, '').split(/[・\/&、,]/).map(p => p.trim()).filter(Boolean);
+  const w = (ps[0] || '').split(/\s+/), sei = w.length > 1 ? w[0] : '';
+  return [c.name, ...ps.map((p, i) => i && sei && !/\s/.test(p) ? sei + p : p), ...(c.resv || [])].map(yyNorm).filter(Boolean);
+}
+// list：ご予約 {id,name,kana,date,start,end,menu}、oks：「これで合っています」のしるし、now：'14:05'
+function yyCheck(list, customers, tickets, oks, date, now) {
+  const ok = {}; (oks || []).forEach(k => { ok[k] = 1; });
+  const isV3 = s => /V3/i.test(String(s || '').normalize('NFKC'));
+  const tV3 = t => /^v3/.test(t.type);
+  const live = t => !t.voided && t.start - (t.uses || []).filter(u => !u.voided).length > 0 && (!t.expires || date <= t.expires);
+  const used = (cid, v3) => tickets.filter(t => t.cid === cid && !t.voided && tV3(t) === v3)
+    .reduce((a, t) => a + (t.uses || []).filter(u => !u.voided && u.date === date).length, 0);
+  const names = customers.filter(c => !c.hidden).map(c => ({ c, n: yyNames(c) }));
+  const left = {}, booked = {}, key = (cid, v3) => cid + (v3 ? '|v3' : '|koso');
+  const rows = (list || []).filter(b => b.date === date).slice().sort((a, b) => a.start < b.start ? -1 : a.start > b.start ? 1 : 0).map(b => {
+    const v3 = isV3(b.menu), plan = /回数券/.test(b.menu), n1 = yyNorm(b.name), n2 = yyNorm(b.kana);
+    let hit = names.filter(x => x.n.includes(n1));
+    if (!hit.length && n2) hit = names.filter(x => x.n.includes(n2));
+    const c = hit.length === 1 ? hit[0].c : null, r = { b, v3, plan, cid: c ? c.id : '', cname: c ? c.name : '', okKey: 'miss|' + b.id };
+    const has = c && tickets.some(t => t.cid === c.id && tV3(t) === v3 && live(t));
+    if (c) {
+      const k = key(c.id, v3);
+      booked[k] = (booked[k] || 0) + 1;
+      if (left[k] == null) left[k] = used(c.id, v3);
+      if (left[k] > 0) { left[k]--; r.st = 'done'; return r; }
+    }
+    if (!plan && !has) { r.st = 'none'; return r; } // 回数券に関係のないご予約
+    if (ok[r.okKey]) { r.st = 'checked'; return r; }
+    r.has = !!has;
+    r.why = has ? (plan ? '回数券のご予約です。まだ押していません' : 'ご予約は回数券のメニューではありませんが、回数券をお持ちです。まだ押していません')
+      : c ? '回数券のご予約ですが、iPadに使える回数券がありません'
+      : hit.length > 1 ? '回数券のご予約です。同じお名前の方が、iPadに2人以上います'
+      : '回数券のご予約ですが、iPadにこのお名前がありません（紙の回数券か、お名前の書き方がちがう方）';
+    r.st = now < b.start ? 'wait' : now < b.end ? 'now' : 'late';
+    return r;
+  });
+  const dups = [];
+  customers.forEach(c => [false, true].forEach(v3 => {
+    const n = used(c.id, v3), m = booked[key(c.id, v3)] || 0, okKey = ['dup', date, key(c.id, v3), n].join('|');
+    if (n > 1 && n > m && !ok[okKey]) dups.push({ cid: c.id, cname: c.name, v3, n, m, okKey });
+  }));
+  return { rows, dups, alerts: rows.filter(r => r.st === 'now' || r.st === 'late').length + dups.length };
+}
+/* ▲▲ ここまで同じ ▲▲ */
+// 本番はスプレッドシート（リピッテの予約メールを読んだもの）、練習用は見本のご予約
+let yy = null; // { list, oks, date, read, err }
+let yyBusy = false;
+async function yyPull() {
+  if (LINE_MODE) return;
+  if (!SHEET) { yy = db.yy && db.yy.date === realToday() ? { ...db.yy, oks: db.yyOks || [] } : null; yyShow(); return; }
+  if (yyBusy) return;
+  yyBusy = true;
+  try {
+    const res = await HOST.remote({ type: 'k_today' });
+    if (res && res.ok && !res.off) yy = res; // まだApps Scriptを貼りかえていないときは、何も出さない
+    else if (res && res.ok) yy = null;
+  } catch (e) { /* 電波が切れているときは、前に読んだものを使う */ }
+  yyBusy = false; yyShow();
+}
+function yyNow() { return yy && yy.date === today() ? yyCheck(yy.list || [], db.customers, db.tickets, yy.oks, today(), nowTime()) : null; }
+// レジの上（レジ・回数券のどちらの画面でも見える所）に出す
+function yyShow() {
+  const res = yyNow(), out = [];
+  if (res) {
+    res.rows.filter(x => x.st === 'late').forEach(x => out.push({ red: true, text: `${x.b.start} ${x.b.name} 様：回数券をまだ押していません` }));
+    res.dups.forEach(x => out.push({ red: true, text: `${x.cname} 様：今日 ${x.n}回 押しています（ご予約 ${x.m}件）` }));
+    res.rows.filter(x => x.st === 'now').forEach(x => out.push({ red: false, text: `${x.b.start} ${x.b.name} 様：回数券をお忘れなく（まだ押していません）` }));
+  }
+  if (HOST) { if (HOST.notice) HOST.notice(out); return; }
+  const el = $('yybar');
+  el.hidden = !out.length;
+  el.className = 'yybar' + (out.some(x => x.red) ? ' red' : '');
+  if (out.length) el.innerHTML = `<span>${esc(out[0].text)}${out.length > 1 ? `　ほか${out.length - 1}件` : ''}</span><button data-act="check">確かめる</button>`;
+}
+// ご予約のお名前と、iPadのお客様を結びつける（次からは自動で分かる）
+function yyWho(b) {
+  const box = openBox(`<h2>${esc(b.name)} 様は、どなたですか</h2>
+    <p class="note">iPadに登録したお名前を選ぶと、次からは自動で分かります。登録がない方（紙の回数券の方）は「やめる」を押してください。</p>
+    <input class="field" id="wq" type="search" placeholder="お名前でさがす" autocomplete="off">
+    <div class="picks" id="wl"></div>
+    <div class="two"><button class="gray" id="no">やめる</button></div>`);
+  const list = () => {
+    const q = yyNorm(box.querySelector('#wq').value);
+    const cs = db.customers.filter(c => !c.hidden && (!q || yyNorm(c.name).includes(q))).sort((x, y) => x.name.localeCompare(y.name, 'ja'));
+    box.querySelector('#wl').innerHTML = cs.map(c => `<button class="who" data-c="${c.id}"><b>${esc(c.name)}</b></button>`).join('') || '<p class="note" style="padding:10px 14px;margin:0">見つかりません。</p>';
+    box.querySelectorAll('[data-c]').forEach(x => x.onclick = () => {
+      const c = db.customers.find(k => k.id === x.dataset.c), nm = yyNorm(b.name);
+      db.customers.forEach(k => { if (k.resv && k.resv.includes(nm)) { k.resv = k.resv.filter(v => v !== nm); if (!k.resv.length) delete k.resv; } });
+      c.resv = [...(c.resv || []), nm]; save(); render(); toast(`${b.name} 様は、${c.name} 様として照らし合わせます`); acts.check();
+    });
+  };
+  box.querySelector('#wq').oninput = list;
+  box.querySelector('#no').onclick = () => acts.check();
+  list();
+}
+async function yyOk(key, note) {
+  if (SHEET) {
+    const res = await HOST.remote({ type: 'k_ok', key, note }).catch(() => null);
+    if (!res || !res.ok) { toast('記録できませんでした。電波を確かめて、もう一度押してください'); return false; }
+  } else { db.yyOks = [...(db.yyOks || []), key]; save(); }
+  yy.oks = [...(yy.oks || []), key];
+  return true;
+}
+function yySample() { // 練習用：今いるお客様で、見本のご予約を作る
+  const now = new Date(), hm = d => { const x = new Date(now.getTime() + d * 60000); return x.getDate() !== now.getDate() ? (d < 0 ? '00:00' : '23:59') : `${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
+  const cs = db.customers.filter(c => !c.hidden).slice(0, 4), menu = '酵素浴回数券ご利用の方（滞在90分）';
+  const list = cs.map((c, i) => ({ name: c.name, start: hm([-200, -30, 60, 150][i]), end: hm([-110, 60, 150, 240][i]), menu }));
+  list.push({ name: '見本 さくら', start: hm(-200), end: hm(-110), menu }, { name: '見本 一般', start: hm(-30), end: hm(60), menu: '酵素浴' });
+  db.yy = { date: realToday(), read: '', list: list.map((b, i) => ({ id: 'm' + uid() + i, kana: '', date: realToday(), ...b })) };
+  db.yyOks = []; save(); yyPull();
+}
+
 // ===== 画面 =====
 let selected = null;
 const $ = id => document.getElementById(id);
@@ -525,6 +659,7 @@ function render() {
   showSync();
   renderList();
   renderDetail();
+  yyShow();
 }
 
 function renderPend() {
@@ -1007,7 +1142,38 @@ const acts = {
   handOver() { handOver(); },
 
   // 1日の終わりに、予約表と見くらべて押し忘れがないか確かめる
-  check() {
+  async check() {
+    if (SHEET) { await yyPull(); }
+    const res = yyNow();
+    if (!res) return acts.checkAll();
+    const miss = res.rows.filter(x => x.st === 'late' || x.st === 'now');
+    const lab = { done: '<span class="chkok">✓ 押しました</span>', checked: '<span class="chkok">確かめました</span>', none: '<small>回数券ではないご予約</small>', wait: '<small>これから・回数券</small>', now: '<b style="color:#8a6400">まだ押していません</b>', late: '<b style="color:var(--red)">まだ押していません</b>' };
+    const box = openBox(`<h2>今日の確認（${jpw(today())}）</h2>
+      ${yy.err ? '<p class="err">新しい予約メールを読めませんでした。前に読んだご予約で確かめています。</p>' : ''}
+      ${res.alerts ? `<p class="note">確かめてほしい方が ${res.alerts}人 います。</p>` : '<p class="note"><b style="color:var(--green)">今のところ、気になる方はいません ✓</b></p>'}
+      ${miss.map((x, i) => `<div class="yyc${x.st === 'late' ? ' red' : ''}"><b>${esc(x.b.start)}　${esc(x.b.name)} 様</b>${x.cname && yyNorm(x.cname) !== yyNorm(x.b.name) ? `<small>（iPadでは ${esc(x.cname)} 様）</small>` : ''}<br><small>${x.why}</small>
+        <div class="bt">${x.has ? `<button class="mini go" data-use="${i}">今押す</button>` : x.cid ? `<button class="mini" data-open="${x.cid}">このお客様を開く</button>` : `<button class="mini go" data-who="${i}">iPadのお客様から選ぶ</button>`}<button class="mini" data-ok="${i}">押さなくてよい</button></div></div>`).join('')}
+      ${res.dups.map((x, i) => `<div class="yyc red"><b>${esc(x.cname)} 様</b><br><small>今日 ${x.n}回 押しています。ご予約は ${x.m}件です。重なって押していないか確かめてください</small>
+        <div class="bt"><button class="mini go" data-open="${x.cid}">この方の券を見る</button><button class="mini" data-dok="${i}">これで合っています</button></div></div>`).join('')}
+      <label class="lbl">今日のご予約（${res.rows.length}件）</label>
+      ${res.rows.map(x => `<div class="chk${x.st === 'done' ? ' ok' : ''}"><div><b>${esc(x.b.start)}　${esc(x.b.name)} 様</b><br><small>${esc(x.b.menu)}</small></div>${lab[x.st]}</div>`).join('') || '<p class="note">今日のご予約メールはありません。</p>'}
+      <p class="note">リピッテから届いた予約メールをもとにしています。${yy.read ? `（${esc(yy.read.slice(11))} に読みました）` : ''}お店で直接入れたご予約は、出ないことがあります。</p>
+      <div class="two"><button class="gray" id="all">回数券をお持ちの方を全部見る</button><button class="gray" id="no">閉じる</button></div>`);
+    box.querySelector('#no').onclick = closeBox;
+    box.querySelector('#all').onclick = () => acts.checkAll();
+    box.querySelectorAll('[data-use]').forEach(b => b.onclick = () => {
+      const x = miss[+b.dataset.use], t = ticketsOf(x.cid).find(k => state(k) === 'ok' && /^v3/.test(k.type) === x.v3);
+      selected = x.cid; render(); if (t) acts.use({ dataset: { id: t.id } });
+    });
+    box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { selected = b.dataset.open; closeBox(); render(); $('detail').scrollTop = 0; });
+    box.querySelectorAll('[data-who]').forEach(b => b.onclick = () => yyWho(miss[+b.dataset.who].b));
+    const okBy = (b, key, note) => { b.disabled = true; yyOk(key, note).then(ok => { if (ok) { yyShow(); acts.check(); } else b.disabled = false; }); };
+    box.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const x = miss[+b.dataset.ok]; okBy(b, x.okKey, `${x.b.start} ${x.b.name} 様：押さなくてよい`); });
+    box.querySelectorAll('[data-dok]').forEach(b => b.onclick = () => { const x = res.dups[+b.dataset.dok]; okBy(b, x.okKey, `${x.cname} 様：${x.n}回で合っている`); });
+  },
+
+  // 予約メールを使わずに、回数券をお持ちの方を全部並べる
+  checkAll() {
     const rows = db.customers.map(c => {
       const live = ticketsOf(c.id).filter(t => state(t) === 'ok'), td = usesOn(c.id, today());
       return (live.length || td.length) ? { c, live, td } : null;
@@ -1073,6 +1239,9 @@ const acts = {
       <p class="note">期限切れや「あと◯日」の出かたを試すときに使います。空にすると、本当の今日にもどります。</p>
       <input class="field" type="date" id="fd" value="${db.fakeToday}">
       <div class="two"><button class="gray" id="rs">本当の今日にもどす</button><button class="big brown" id="ok">この日にする</button></div>
+      <label class="lbl" style="margin-top:28px">ご予約との照らし合わせを試す</label>
+      <p class="note">今入れてあるお客様（4人まで）で、今日の見本のご予約を作ります。</p>
+      <button class="gray" id="yys">見本のご予約を入れる</button>
       <label class="lbl" style="margin-top:28px">練習の記録を全部消す</label>
       <p class="note">お客様と回数券の練習の記録を、このiPadから全部消します。元にはもどせません。</p>
       <button class="gray" id="wipe" style="color:var(--red)">全部消す</button>
@@ -1080,6 +1249,7 @@ const acts = {
     box.querySelector('#no').onclick = closeBox;
     box.querySelector('#ok').onclick = () => { db.fakeToday = box.querySelector('#fd').value; save(); render(); closeBox(); };
     box.querySelector('#rs').onclick = () => { db.fakeToday = ''; save(); render(); closeBox(); };
+    box.querySelector('#yys').onclick = () => { yySample(); closeBox(); toast('見本のご予約を入れました'); };
     box.querySelector('#wipe').onclick = () => {
       const b2 = openBox(`<h2>本当に全部消しますか</h2><p class="note">お客様 ${db.customers.length} 人、回数券 ${db.tickets.length} 枚の練習の記録が消えます。</p>
         <div class="two"><button class="gray" id="no">やめる</button><button class="big" style="background:var(--red)" id="ok">全部消す</button></div>`);
@@ -1166,7 +1336,7 @@ function handOver(p0, c0) {
   box.querySelector('#later').onclick = () => { closeBox(); render(); };
   list();
 }
-window.kaisukenHook = { handOver, async refresh() {
+window.kaisukenHook = { handOver, check: () => acts.check(), async refresh() {
   if (SHEET) { render(); if ($('veil').hidden && await pullSheet()) render(); return; }
   if (!SERVER) db = load(); render();
 } };
@@ -1398,7 +1568,9 @@ $('q').addEventListener('input', renderList);
     $('practice').hidden = true; document.querySelector('header h1').hidden = true; $('setbtn').hidden = true;
     render();
     if (await pullSheet()) render();
-    push();
+    push(); yyPull();
+    setInterval(() => { if (!document.hidden) yyPull(); }, 300000);
+    setInterval(yyShow, 60000);
     setInterval(async () => { if ($('veil').hidden && !syncing && await pullSheet()) render(); }, 120000);
     window.addEventListener('online', push);
     return;
@@ -1428,6 +1600,7 @@ $('q').addEventListener('input', renderList);
       if (await pull()) render();
     }, 2500);
   }
+  yyPull(); setInterval(yyShow, 60000);
   render();
 })();
 </script>
