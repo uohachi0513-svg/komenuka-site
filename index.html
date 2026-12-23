@@ -707,6 +707,16 @@
     .hero-tanzaku-reserve:hover { box-shadow: 0 16px 34px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.25); }
     .hero-tanzaku-reserve:hover .hero-tanzaku-arrow { background: #fff; color: #8A6C30; }
     .hero-tanzaku-reserve:hover .hero-tanzaku-arrow svg { transform: translateY(3px); }
+    /* 短冊：本日のご予約（白い地・押すと案内の画面が開く） */
+    .hero-tanzaku-today {
+      animation-delay: calc(var(--base) + 2s);
+      border: 0; cursor: pointer;
+      background: rgba(255,252,245,.94); color: var(--color-brown);
+      box-shadow: 0 12px 28px rgba(0,0,0,.28);
+    }
+    .hero-tanzaku-today .hero-tanzaku-v { text-shadow: none; font-weight: 700; }
+    .hero-tanzaku-today .hero-tanzaku-arrow { border-color: #06C755; color: #06C755; }
+    .hero-tanzaku-today::before { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(6,199,85,.55); pointer-events: none; }
     @media (min-width: 921px) {
       .hero-tate { padding-right: 9vw; }
       .hero-place { font-size: 13px; margin-right: 34px; margin-left: 20px; }
@@ -2560,6 +2570,16 @@
     .today-line-btn:hover { background: #06C755; color: #fff; }
     .today-line-note { font-size: 12px; color: var(--color-text-lt); line-height: 1.7; margin-top: 10px; }
     .today-line-wait { margin-top: 12px; padding: 12px 14px; background: #f3fbf5; border-radius: 8px; font-size: 13px; color: var(--color-text); line-height: 1.8; text-align: left; }
+    .today-modal { position: fixed; inset: 0; z-index: 400; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .today-modal[hidden] { display: none; }
+    .today-modal-bg { position: absolute; inset: 0; background: rgba(28,20,7,.55); }
+    .today-modal-box { position: relative; width: 100%; max-width: 400px; max-height: calc(100vh - 40px); overflow-y: auto; background: #fffdf8; border-radius: 14px; padding: 30px 22px 22px; text-align: center; box-shadow: 0 18px 44px rgba(0,0,0,.35); border-top: 5px solid #06C755; }
+    .today-modal-x { position: absolute; top: 8px; right: 10px; width: 40px; height: 40px; border: 0; background: none; font-size: 26px; line-height: 1; color: var(--color-text-lt); cursor: pointer; }
+    .today-modal-title { font-family: var(--font-serif); font-size: 19px; font-weight: 700; color: var(--color-brown); letter-spacing: .06em; margin-bottom: 12px; }
+    .today-modal-text { font-size: 14px; color: var(--color-text); line-height: 1.85; text-align: left; margin-bottom: 18px; }
+    .today-modal-btn { font-size: 16px; padding: 14px 26px; background: #06C755; color: #fff; }
+    .today-modal-tel { margin-top: 16px; font-size: 13px; color: var(--color-text-lt); }
+    .today-modal-tel a { color: var(--color-gold); font-weight: 700; font-size: 15px; }
     .reserve-card:hover {
       transform: translateY(-10px) scale(1.02);
       box-shadow: 0 24px 52px rgba(0,0,0,0.3);
@@ -2714,6 +2734,7 @@
         font-size: 15px; font-weight: 700; letter-spacing: .04em;
         text-decoration: none;
       }
+      .mob-book-today { flex: 1.1; background: #fff; color: #06A847; border: 1.5px solid #06C755; font-size: 13px !important; line-height: 1.25; text-align: center; letter-spacing: .02em !important; }
       .mob-book-line { flex: 1.6; background: #06C755; color: #fff; box-shadow: 0 4px 12px rgba(6,199,85,.3); }
       .mob-book-tel  { flex: 1; background: #fff; color: var(--color-brown); border: 1.5px solid var(--color-brown); }
       .mob-book-bar svg { width: 20px; height: 20px; flex-shrink: 0; }
@@ -3114,6 +3135,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
         </span>
       </a>
+      <button type="button" class="hero-tanzaku hero-tanzaku-today js-today-open" aria-haspopup="dialog">
+        <span class="hero-tanzaku-v">本日のご予約</span>
+        <span class="hero-tanzaku-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.9-3.5 8.1-6c1.5-1.6 2-3.2 2-4.8C21.9 6.6 17.5 3 12 3z"/></svg>
+        </span>
+      </button>
     </div>
   </div>
 
@@ -4401,10 +4428,28 @@
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.3 7.9.3.1.8.2.9.5.1.3.1.7 0 1l-.1.9c0 .3-.2 1 .9.5s5.9-3.5 8.1-6c1.5-1.6 2-3.2 2-4.8C21.9 6.6 17.5 3 12 3z"/></svg>
     LINEで予約
   </a>
+  <a class="mob-book-today js-today-open" href="#today" role="button" aria-haspopup="dialog" tabindex="-1">本日の<br>ご予約</a>
   <a class="mob-book-tel" href="tel:0789393224" aria-label="電話する" tabindex="-1">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>
     電話
   </a>
+</div>
+
+<!-- 本日のご予約：押すと開く案内の画面 -->
+<div class="today-modal" id="todayModal" role="dialog" aria-modal="true" aria-labelledby="todayModalTitle" hidden>
+  <div class="today-modal-bg js-today-close"></div>
+  <div class="today-modal-box">
+    <button type="button" class="today-modal-x js-today-close" aria-label="閉じる">×</button>
+    <p class="today-modal-title" id="todayModalTitle">本日のご予約について</p>
+    <p class="today-modal-text">本日のご予約は、LINEのメッセージでお問い合わせください。ご希望のお時間を書いてお送りいただけるとスムーズです。</p>
+    <a href="https://line.me/R/oaMessage/@182ficqy/?%E6%9C%AC%E6%97%A5%E3%81%AE%E4%BA%88%E7%B4%84%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6" target="_blank" rel="noopener" class="today-line-btn today-modal-btn">
+      <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 4C12.95 4 4 11.82 4 21.5c0 6.08 3.56 11.43 9 14.64V42l6.18-3.4A22.6 22.6 0 0024 39c11.05 0 20-7.82 20-17.5S35.05 4 24 4z"/></svg>
+      LINEで問い合わせる
+    </a>
+    <p class="today-line-note">LINEのトーク画面が開きます。</p>
+    <p class="today-line-wait">こちらから、折り返しのメッセージをお送りいたします。当日のご予約は、折り返しのメッセージがあるまでお待ちください。<br>接客中につき、すぐにお返事できない場合がございます。ご理解いただけますと幸いです。</p>
+    <p class="today-modal-tel">お電話でも承ります　<a href="tel:0789393224">078-939-3224</a></p>
+  </div>
 </div>
 
 <!-- ============================================================
@@ -4430,6 +4475,23 @@
     if (resv) new IntersectionObserver(function(es) {
       atResv = es[0].isIntersecting; update();
     }, { threshold: 0.15 }).observe(resv);
+  })();
+
+  // ── 本日のご予約：ボタンを押すと案内の画面を開く ──
+  (function() {
+    var m = document.getElementById('todayModal'); if (!m) return;
+    var last = null;
+    function open(e) {
+      e.preventDefault(); last = e.currentTarget;
+      m.hidden = false; document.body.style.overflow = 'hidden';
+      m.querySelector('.today-modal-btn').focus();
+      if (typeof gtag === 'function') gtag('event', 'today_reserve_open', { page: location.pathname });
+    }
+    function close() { m.hidden = true; document.body.style.overflow = ''; if (last) last.focus(); }
+    document.querySelectorAll('.js-today-open').forEach(function(b) { b.addEventListener('click', open); });
+    m.querySelectorAll('.js-today-close').forEach(function(b) { b.addEventListener('click', close); });
+    document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && !m.hidden) close(); });
+    if (location.hash === '#today') open({ preventDefault: function(){}, currentTarget: null });
   })();
 
   // ── 演出：読み進めた分だけのびる金の細線 ──
