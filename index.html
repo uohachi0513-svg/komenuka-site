@@ -2554,6 +2554,12 @@
       will-change: transform;
     }
     .reserve-card:nth-of-type(2) { animation-delay: 1.4s; }
+    .today-line { margin-top: 16px; padding: 18px 20px; background: #fff; border: 1.5px solid #06C755; border-radius: var(--radius); text-align: center; }
+    .today-line-lead { font-family: var(--font-serif); font-size: 15px; font-weight: 700; color: var(--color-brown); letter-spacing: .04em; margin-bottom: 12px; }
+    .today-line-btn { display: inline-flex; align-items: center; gap: 8px; padding: 12px 22px; border-radius: 30px; background: #fff; border: 1.5px solid #06C755; color: #06A847; font-size: 15px; font-weight: 700; text-decoration: none; letter-spacing: .03em; white-space: nowrap; }
+    .today-line-btn:hover { background: #06C755; color: #fff; }
+    .today-line-note { font-size: 12px; color: var(--color-text-lt); line-height: 1.7; margin-top: 10px; }
+    .today-line-wait { margin-top: 12px; padding: 12px 14px; background: #f3fbf5; border-radius: 8px; font-size: 13px; color: var(--color-text); line-height: 1.8; text-align: left; }
     .reserve-card:hover {
       transform: translateY(-10px) scale(1.02);
       box-shadow: 0 24px 52px rgba(0,0,0,0.3);
@@ -4193,7 +4199,7 @@
         </div>
         <p class="section-lead" style="margin: 0 auto;">
           ご予約はLINE公式アカウントからお願いします。<br>
-          当日ご予約の際はお電話でご確認ください。
+          当日のご予約は、LINEのメッセージかお電話でお問い合わせください。
         </p>
       </div>
 
@@ -4213,6 +4219,16 @@
             <div style="font-size: 12px; opacity: 0.85; line-height: 1.7;">空き状況の確認・ご予約・お問合せ<br>お誕生日月の特典つき ✨</div>
           </div>
         </a>
+        <!-- 当日のご予約：LINEのトーク画面を開く -->
+        <div class="today-line">
+          <p class="today-line-lead">当日のご予約は、<br>こちらからお問い合わせください</p>
+          <a href="https://line.me/R/oaMessage/@182ficqy/?%E6%9C%AC%E6%97%A5%E3%81%AE%E4%BA%88%E7%B4%84%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6" target="_blank" rel="noopener" class="today-line-btn">
+            <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 48 48" fill="currentColor" aria-hidden="true"><path d="M24 4C12.95 4 4 11.82 4 21.5c0 6.08 3.56 11.43 9 14.64V42l6.18-3.4A22.6 22.6 0 0024 39c11.05 0 20-7.82 20-17.5S35.05 4 24 4z"/></svg>
+            LINEで問い合わせる
+          </a>
+          <p class="today-line-note">LINEのトーク画面が開きます。</p>
+          <p class="today-line-wait">こちらから、折り返しのメッセージをお送りいたします。当日のご予約は、折り返しのメッセージがあるまでお待ちください。<br>接客中につき、すぐにお返事できない場合がございます。ご理解いただけますと幸いです。</p>
+        </div>
         <a href="https://g.page/r/CWW925_j25XTEAE" target="_blank" rel="noopener" class="google-review-mini" aria-label="Googleの口コミを見る（Googleマップが開きます）">Google口コミ <b>★4.9</b>（71件）<span>口コミを見る →</span></a>
 
       </div>
@@ -4221,7 +4237,7 @@
       <div style="margin-top: 24px; padding: 24px 28px; background: var(--color-bg);
                   border: 1px solid var(--color-beige-dk); border-radius: var(--radius);
                   display: flex; align-items: center; justify-content: center; gap: 16px; flex-wrap: wrap;">
-        <span style="font-family: var(--font-serif); font-size: 14px; color: var(--color-text-lt);">当日直前のご予約・お電話でのお問合せ</span>
+        <span style="font-family: var(--font-serif); font-size: 14px; color: var(--color-text-lt);">当日のご予約・お電話でのお問合せ</span>
         <a href="tel:0789393224"
            style="font-family: var(--font-serif); font-size: 22px; font-weight: 700;
                   color: var(--color-gold); letter-spacing: 0.05em;">
@@ -4244,7 +4260,7 @@
         </p>
         <p style="font-size: 12px; color: var(--color-text-lt); line-height: 2;">
           ※ 土日祝のご予約はお早めに（1ヶ月先まで予約可能です）。<br>
-          ※ 当日直前のご予約はお電話にてご確認ください。<br>
+          ※ 当日のご予約は、LINEのメッセージかお電話でお問い合わせください。<br>
           ※ お二人同時にご予約される際は、事前に要ご確認ください（公式LINEメッセージなどでお問い合わせください）。
         </p>
       </div>
@@ -4703,7 +4719,7 @@ document.addEventListener('click', function (e) {
   var h = a.getAttribute('href') || '';
   var where = { page: location.pathname, link_text: (a.innerText || a.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().slice(0, 40) };
   if (h.indexOf('miniapp.line.me') > -1)      gtag('event', 'line_reserve_click', where);
-  else if (h.indexOf('page.line.me') > -1)    gtag('event', 'line_contact_click', where);
+  else if (h.indexOf('page.line.me') > -1 || h.indexOf('line.me/R/oaMessage') > -1) gtag('event', 'line_contact_click', where);
   else if (h.indexOf('tel:') === 0)           gtag('event', 'tel_click', where);
   else if (h.indexOf('instagram.com') > -1)   gtag('event', 'instagram_click', where);
   else if (h.indexOf('g.page/') > -1)         gtag('event', 'google_review_click', where);
