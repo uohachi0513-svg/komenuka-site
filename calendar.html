@@ -516,10 +516,11 @@
     .cal-wd:first-child { color: #B94040; }
     .cal-wd:last-child  { color: #3A6A9A; }
 
-    .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .cal-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 
     .cal-day {
-      aspect-ratio: 1;
+      min-height: 64px;
+      padding: 4px 0;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -545,23 +546,29 @@
     .cal-day.status-open { background: rgba(78,110,66,0.07); }
     .cal-day.status-open .cal-num { color: var(--color-green); font-weight: 600; }
 
-    /* 休業 */
+    /* 休業：数字を丸で囲み、「休み」の文字も大きめに */
     .cal-day.status-closed {
       background: #F0EBE3;
     }
     .cal-day.status-closed .cal-num {
-      color: #A89880;
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      background: #8C7A62;
+      color: #fff !important;
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     .cal-kyuu {
-      font-size: 9px;
+      font-size: 12px;
       font-family: var(--font-serif);
-      letter-spacing: 0.05em;
-      color: #fff;
-      background: #A89880;
-      padding: 1px 5px;
-      border-radius: 3px;
-      margin-top: 3px;
-      line-height: 1.4;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #6E5E48;
+      margin-top: 4px;
+      line-height: 1.2;
     }
 
     /* イベント開催日：ひと目でわかるよう強調 */
@@ -581,17 +588,14 @@
       box-shadow: 0 0 0 2px #fff;
     }
     .cal-event {
-      font-size: 9px;
+      font-size: 10px;
       font-family: var(--font-serif);
-      letter-spacing: 0.04em;
-      color: #fff;
+      color: var(--color-brown);
       font-weight: 700;
-      background: var(--color-gold);
-      padding: 1px 7px;
-      border-radius: 10px;
-      margin-top: 3px;
-      line-height: 1.5;
-      box-shadow: 0 1px 3px rgba(154,123,58,0.4);
+      margin-top: 4px;
+      line-height: 1.25;
+      text-align: center;
+      letter-spacing: 0;
     }
 
     /* ペア割キャンペーン期間（催し=ゴールドと区別してグリーン系） */
@@ -740,6 +744,10 @@
       .cal-grid { padding: 10px; }
       .cal-num { font-size: 13px; }
       .cal-days { gap: 2px; }
+      .cal-day { min-height: 58px; }
+      .cal-day.status-closed .cal-num { width: 26px; height: 26px; font-size: 14px; }
+      .cal-kyuu { font-size: 11px; letter-spacing: 0.02em; }
+      .cal-event { font-size: 9px; }
       .booking-banner { padding: 20px; }
     }
     /* ===== ヘッダー：ロゴマーク＋右上Instagram（トップページと共通） ===== */
@@ -1119,7 +1127,7 @@ const SCHEDULE = {
   },
   "2026-12": {
     closed: [9, 10, 16, 17, 24, 30, 31],
-    events: { 1: "手作り味噌ワークショップ" },
+    events: { 1: { name: "手作り味噌ワークショップ", cell: "手作り|味噌|ワーク|ショップ" } },
     notice: "年末年始は 12月30日（水）〜 1月2日（土）までお休みをいただきます。"
   },
   "2027-01": {
@@ -1173,12 +1181,14 @@ function buildCalendar(year, month) {
     const dow    = (firstDay + d - 1) % 7;
     const status = closedSet.has(d) ? "closed" : "open";
     const isTodayCell = isCurrentMonth && today.getDate() === d;
-    const eventName = events[d];
+    const ev = events[d];
+    const eventName = ev ? (typeof ev === "string" ? ev : ev.name) : "";
+    const eventCell = ev ? (typeof ev === "string" ? ev : (ev.cell || ev.name)).split("|").join("<br>") : "";
 
     html += `<div class="cal-day status-${status}${isTodayCell ? " today" : ""}${eventName ? " has-event" : ""}" data-dow="${dow}"${eventName ? ` title="${eventName}"` : ""}>
       <span class="cal-num">${d}</span>
-      ${status === "closed" ? `<span class="cal-kyuu">休</span>` : ""}
-      ${eventName ? `<span class="cal-event">催</span>` : ""}
+      ${status === "closed" ? `<span class="cal-kyuu">休み</span>` : ""}
+      ${eventName ? `<span class="cal-event">${eventCell}</span>` : ""}
     </div>`;
   }
 
@@ -1197,7 +1207,7 @@ function buildCalendar(year, month) {
   if (eventEntries.length) {
     html += `<div class="cal-events"><p class="cal-events-title">◆ ${month}月のイベント</p>` +
       eventEntries.map(d =>
-        `<div class="cal-events-item"><span class="cal-events-badge">催し</span><span class="cal-events-date">${month}月${d}日</span>${events[d]}</div>`
+        `<div class="cal-events-item"><span class="cal-events-badge">催し</span><span class="cal-events-date">${month}月${d}日</span>${typeof events[d] === "string" ? events[d] : events[d].name}</div>`
       ).join("") +
       `</div>`;
   }
